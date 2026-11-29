@@ -9,6 +9,9 @@ spec:
   # 05:00 UTC is between the 04:15 and 10:15 UTC epicgames runs. The app's
   # schedule is 04:15/10:15/16:15/22:15 America/Chicago, so this stays inside
   # the gap after DST changes too.
+  #
+  # Prune Chromium's regenerable caches before trimming the filesystem. The
+  # browser profiles otherwise grow until the config volume fills up.
   schedule: "0 5 * * *"
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 600
@@ -26,7 +29,21 @@ spec:
             - name: trim
               image: docker.io/library/busybox:1.38
               imagePullPolicy: IfNotPresent
-              command: ["sh", "-c", "fstrim -v /usr/app/config"]
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  for profile in /usr/app/config/users/*; do
+                    [ -d "$profile" ] || continue
+                    rm -rf \
+                      "$profile/Default/Cache" \
+                      "$profile/Default/Code Cache" \
+                      "$profile/Default/GPUCache" \
+                      "$profile/Default/DawnGraphiteCache" \
+                      "$profile/Default/DawnWebGPUCache"
+                  done
+                  fstrim -v /usr/app/config || true
               securityContext:
                 capabilities:
                   add: ["SYS_ADMIN"]
