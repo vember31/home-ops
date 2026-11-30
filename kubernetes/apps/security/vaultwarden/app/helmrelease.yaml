@@ -97,7 +97,7 @@ spec:
             nameOverride: backup
             image:
               repository: ghcr.io/ttionya/vaultwarden-backup
-              tag: 1.27.3@sha256:818a18cd938d84e8cd685b12a734802ac357cf2d523e02e0ef25479f49e63530
+              tag: 1.27.3@sha256:2a50532f556014fc9358238ec23d147e5b182febafbbf8681830aa56e1ef01c4
               pullPolicy: IfNotPresent
 
             env:
