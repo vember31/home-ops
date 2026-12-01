@@ -13,7 +13,6 @@ spec:
   dependsOn:
     - name: external-secrets-stores
     - name: longhorn
-    - name: seerr
   path: ./kubernetes/apps/media/vaultrequestrr/app
   prune: true
   sourceRef:
