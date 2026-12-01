@@ -61,10 +61,8 @@ spec:
 
             env:
               TZ: ${TIMEZONE}
-              DISCORD_GUILD_ID: "461251027396591627"
               SEERR_URL: "http://seerr.media.svc.cluster.local:5055"
               REQUIRE_LINKING: "true"
-              ADMIN_DISCORD_IDS: "338342147222798339"
               NOTIFY_ON_AVAILABLE: "true"
               NOTIFY_ON_DECLINED: "true"
               NOTIFY_ON_ISSUE_RESOLVED: "true"

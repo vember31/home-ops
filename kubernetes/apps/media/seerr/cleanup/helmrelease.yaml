@@ -81,7 +81,10 @@ spec:
                 secretKeyRef:
                   name: seerr-cleanup-secret
                   key: DISCORD_BOT_TOKEN
-              DISCORD_USER_ID: "338342147222798339"
+              DISCORD_USER_ID:
+                secretKeyRef:
+                  name: seerr-cleanup-secret
+                  key: DISCORD_USER_ID
               DISCORD_NOTIFY_ALWAYS: "false"
               DRY_RUN: "false"
               MIN_AGE_HOURS: "1"
