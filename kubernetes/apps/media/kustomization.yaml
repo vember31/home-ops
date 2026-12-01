@@ -18,7 +18,6 @@ resources:
   - ./kometa/ks.yaml
   - ./maintainerr/ks.yaml
   - ./plex/ks.yaml
-  - ./requestrr/ks.yaml
   - ./seerr/ks.yaml
   - ./silo/ks.yaml
   - ./tauticord/ks.yaml
