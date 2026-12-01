@@ -69,10 +69,35 @@ spec:
               TRACK_EXTERNAL_REQUESTS: "true"
               POLL_INTERVAL_SECONDS: "600"
               DATABASE_PATH: "/data/vaultrequestrr.sqlite3"
+              WEB_PORT: "5056"
               LOG_LEVEL: "INFO"
             envFrom:
               - secretRef:
                   name: vaultrequestrr-secret
+
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /login
+                    port: 5056
+                  initialDelaySeconds: 30
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /login
+                    port: 5056
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
 
             resources:
               requests:
@@ -80,6 +105,38 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 512Mi
+
+    service:
+      app:
+        controller: *name
+        ports:
+          http:
+            port: 5056
+
+    ingress:
+      app:
+        enabled: true
+        annotations:
+          cert-manager.io/cluster-issuer: letsencrypt-production
+          external-dns.alpha.kubernetes.io/target: traefik.local.${SECRET_DOMAIN}
+          traefik.ingress.kubernetes.io/router.middlewares: networking-internal-with-errors@kubernetescrd
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/description: Discord Media Requests
+          gethomepage.dev/group: Media
+          gethomepage.dev/icon: requestrr
+          gethomepage.dev/name: VaultRequestrr
+          gethomepage.dev/siteMonitor: http://${APP}.media.svc.cluster.local:5056/login
+        hosts:
+          - host: &host ${APP}.local.${SECRET_DOMAIN}
+            paths:
+              - path: /
+                service:
+                  identifier: app
+                  port: http
+        tls:
+          - secretName: ${APP}-tls-production
+            hosts:
+              - *host
 
     persistence:
 
