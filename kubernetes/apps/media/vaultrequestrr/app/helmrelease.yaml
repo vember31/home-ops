@@ -64,7 +64,7 @@ spec:
               SEERR_URL: "http://seerr.media.svc.cluster.local:5055"
               REQUIRE_LINKING: "true"
               NOTIFY_ON_AVAILABLE: "true"
-              NOTIFY_ON_DECLINED: "true"
+              NOTIFY_ON_DECLINED: "false"
               NOTIFY_ON_ISSUE_RESOLVED: "true"
               TRACK_EXTERNAL_REQUESTS: "true"
               POLL_INTERVAL_SECONDS: "600"
