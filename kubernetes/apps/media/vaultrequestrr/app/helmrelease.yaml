@@ -52,11 +52,20 @@ spec:
         replicas: 1
         strategy: Recreate
 
+        initContainers:
+          init-db:
+            image:
+              repository: ghcr.io/home-operations/postgres-init
+              tag: "18"
+            envFrom: &envFrom
+              - secretRef:
+                  name: vaultrequestrr-secret
+
         containers:
           app:
             image:
-              repository: ghcr.io/vancityactivist/vaultrequestrr
-              tag: 1.2.0@sha256:302a6422dd92f3feb2afacdab31ff92fec2d34a875eba5408acfd5f57080a83d
+              repository: ghcr.io/vember31/vaultrequestrr
+              tag: latest@sha256:e1cffff189190e821f483474aa4c042501fafec18f73284d579a9f6b0a33cb39
               pullPolicy: IfNotPresent
 
             env:
@@ -68,12 +77,15 @@ spec:
               NOTIFY_ON_ISSUE_RESOLVED: "true"
               TRACK_EXTERNAL_REQUESTS: "true"
               POLL_INTERVAL_SECONDS: "600"
-              DATABASE_PATH: "/data/vaultrequestrr.sqlite3"
+              PUBLIC_REQUEST_FLOW: "true"
+              PUBLIC_REQUESTS: "true"
+              ALLOW_ALL_SEASONS: "false"
+              DISPLAY_TIMEZONE: ${TIMEZONE}
+              ENABLE_ANIME_COMMAND: "false"
+              INVITE_ADMINS_ONLY: "true"
               WEB_PORT: "5056"
               LOG_LEVEL: "INFO"
-            envFrom:
-              - secretRef:
-                  name: vaultrequestrr-secret
+            envFrom: *envFrom
 
             probes:
               liveness:
@@ -138,15 +150,5 @@ spec:
             hosts:
               - *host
 
-    persistence:
-
-      data:
-        enabled: true
-        suffix: data
-        type: persistentVolumeClaim
-        storageClass: longhorn
-        accessMode: ReadWriteOnce
-        size: 128Mi
-        retain: true
-        globalMounts:
-          - path: /data
+    # Stateless: all state lives in PostgreSQL. The old vaultrequestrr-data PVC
+    # has helm.sh/resource-policy=keep and is deleted manually after cutover.
