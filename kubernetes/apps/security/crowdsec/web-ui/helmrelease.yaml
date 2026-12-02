@@ -55,7 +55,7 @@ spec:
           app:
             image:
               repository: ghcr.io/theduffman85/crowdsec-web-ui
-              tag: 2026.11.13
+              tag: 2026.12.1
               pullPolicy: IfNotPresent
 
             env:
