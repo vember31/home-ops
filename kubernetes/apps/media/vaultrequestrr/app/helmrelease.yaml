@@ -57,9 +57,32 @@ spec:
             image:
               repository: ghcr.io/home-operations/postgres-init
               tag: "18"
-            envFrom:
-              - secretRef:
-                  name: vaultrequestrr-secret
+            env:
+              INIT_POSTGRES_DBNAME:
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultrequestrr-secret
+                    key: INIT_POSTGRES_DBNAME
+              INIT_POSTGRES_HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultrequestrr-secret
+                    key: INIT_POSTGRES_HOST
+              INIT_POSTGRES_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultrequestrr-secret
+                    key: INIT_POSTGRES_USER
+              INIT_POSTGRES_PASS:
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultrequestrr-secret
+                    key: INIT_POSTGRES_PASS
+              INIT_POSTGRES_SUPER_PASS:
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultrequestrr-secret
+                    key: INIT_POSTGRES_SUPER_PASS
 
         containers:
           app:
@@ -68,8 +91,8 @@ spec:
               tag: 2.0.1@sha256:f6b7d80b624af282b2c0ca549b2a9cb36443c30157445091c1300b1f66d195e1
               pullPolicy: IfNotPresent
 
-            # App config lives in the .env file mounted at /app/.env (see
-            # persistence.env-file and externalsecret.yaml).
+            # App config lives in the .env file mounted at /app/.env (template in
+            # ./env/.env, rendered by externalsecret.yaml, see persistence.env-file).
             env:
               TZ: ${TIMEZONE}
 
@@ -139,7 +162,10 @@ spec:
     persistence:
       env-file:
         type: secret
-        name: vaultrequestrr-env
+        name: vaultrequestrr-secret
+        items:
+          - key: .env
+            path: .env
         advancedMounts:
           ${APP}:
             app:
