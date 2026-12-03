@@ -65,7 +65,7 @@ spec:
           app:
             image:
               repository: ghcr.io/vember31/vaultrequestrr
-              tag: latest@sha256:94fe17575392291a7d80c3b47cecc2a94531401ffd1b82c6902bc7a360c5d54f
+              tag: 2.0.0@sha256:f96b08d15d3b7ab50b128d6d432e46732c0e1297d9baf963d63d40a0ab8f0f20
               pullPolicy: IfNotPresent
 
             env:
