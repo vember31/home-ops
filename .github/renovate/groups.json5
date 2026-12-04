@@ -42,7 +42,12 @@
       description: "Vember31 CNPG Extension Images Group",
       groupName: "vember31 CNPG extensions",
       matchDatasources: ["docker"],
-      matchPackageNames: ["ghcr.io/cloudnative-pg/postgresql", "ghcr.io/vember31/{/,}**"],
+      matchPackageNames: [
+        "ghcr.io/cloudnative-pg/postgresql",
+        "ghcr.io/vember31/pgvector",
+        "ghcr.io/vember31/timescaledb",
+        "ghcr.io/vember31/timescaledb-toolkit",
+      ],
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },
