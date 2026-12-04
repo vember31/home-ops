@@ -88,7 +88,7 @@ spec:
           app:
             image:
               repository: ghcr.io/vember31/vaultrequestrr
-              tag: 2.0.1@sha256:f6b7d80b624af282b2c0ca549b2a9cb36443c30157445091c1300b1f66d195e1
+              tag: 2.0.4@sha256:1b01f72c3cc524ecce3d8400feed60206190b0f2fe690181aa28f3201f142e11
               pullPolicy: IfNotPresent
 
             # App config lives in the .env file mounted at /app/.env (template in
