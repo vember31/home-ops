@@ -2,7 +2,7 @@
 
 Context for the iGPU passthrough work, the rebuilt GPU worker, and the completed reduction to three control-plane nodes (with `control2` repurposed as `k3s-worker4`).
 
-**Last updated:** 2026-11-04
+**Last updated:** 2026-12-04 (kernel/modules-extra incident)
 **Author:** GPU/control-plane work was performed interactively (OpenCode session); this doc rebuilds that context.
 
 ---
@@ -217,15 +217,31 @@ options.
 
 ### Guest packages / firmware
 
+Install `linux-generic` (or at least `linux-image-generic`), **not** only
+`linux-virtual`. The virtual meta depends on `linux-image-virtual`, which pulls
+the kernel image but not `linux-modules-extra-<version>-generic`; i915 lives in
+that package. Without it a kernel update — including one installed by
+`unattended-upgrades` — boots without the Intel driver, `/dev/dri` loses
+`card1` and `renderD128`, and Silo falls back to software transcoding.
+
 ```bash
 sudo apt-get update
 sudo apt-get install -y \
-  linux-modules-extra-$(uname -r) \
+  linux-generic \
   linux-firmware \
   intel-media-va-driver-non-free \
   vainfo \
   intel-gpu-tools \
   qemu-guest-agent
+```
+
+`linux-generic` → `linux-image-generic` → `linux-modules-extra-<version>-generic`
+is a hard dependency chain, so apt installs the matching extras in the same
+transaction as the kernel image. Verify after every kernel update:
+
+```bash
+dpkg -l "linux-modules-extra-$(uname -r)"
+modinfo i915
 ```
 
 **Important:** Ubuntu ships the Alder Lake GuC firmware compressed as `adlp_guc_70.bin.zst`. The cloud kernel in this VM could not load it, so i915 declared the GPU wedged. The uncompressed file is required:
@@ -255,13 +271,40 @@ The dmesg line `Cannot find any crtc or sizes` is normal for a headless secondar
 
 ### Updating the GPU worker
 
-The worker runs **Ubuntu 24.04.5 LTS** with the normal `linux-virtual` meta packages. Guest updates are safe; the Proxmox-side `hostpci0`, q35/OVMF, and `onboot` settings are unaffected.
+The worker runs **Ubuntu 24.04.5 LTS** with the `linux-generic` meta packages
+(the `linux-virtual` metas were removed on 2026-12-04). Guest updates are safe;
+the Proxmox-side `hostpci0`, q35/OVMF, and `onboot` settings are unaffected.
 
 Kernel updates:
 
-- `linux-virtual` → `linux-image-virtual` → `linux-image-<version>-generic` → `linux-modules-extra-<version>-generic`.
-- i915 lives in `linux-modules-extra`, so a new kernel should pull the matching module package automatically.
-- The current `linux-modules-extra-6.8.0-147-generic` is installed.
+- `linux-generic` → `linux-image-generic` → `linux-image-<version>-generic`
+  **and** `linux-modules-extra-<version>-generic` (hard dependency). This is
+  the important difference from `linux-virtual`, which only pulls the image.
+- i915 lives in `linux-modules-extra`. If extras are missing, the driver never
+  binds, `/dev/dri/renderD128` disappears, Silo reports
+  `hw_accel=auto: no verified hardware backend`, and its capability-drift note
+  stays latched until the GPU comes back.
+- **2026-12-04 incident:** kernel `6.8.0-151` was installed by
+  `unattended-upgrades` and kured rebooted into it, but
+  `linux-modules-extra-6.8.0-151-generic` was not installed because the worker
+  was still on `linux-virtual`. `/dev/dri` had only the QEMU framebuffer, and
+  Silo fell back to software. Installing `linux-image-generic` and loading
+  i915 fixed it without a reboot.
+- `unattended-upgrades` here installs from `noble` and `noble-security` only
+  (`noble-updates` is commented out). `linux-generic` is in both pockets, so a
+  security kernel update still pulls its extras. If you enable
+  `noble-updates`, the same dependency applies.
+- Verify the running kernel after every update:
+  ```bash
+  dpkg -l "linux-modules-extra-$(uname -r)"
+  modinfo i915
+  ```
+- To check a newly installed kernel that is not running yet:
+  ```bash
+  ls /lib/modules/<version>/kernel/drivers/gpu/drm/i915/i915.ko*
+  ```
+  If it is missing, install `linux-modules-extra-<version>-generic` before
+  allowing a reboot.
 
 Before updating:
 
@@ -272,7 +315,7 @@ Before updating:
   kubectl drain k3s-gpu-worker --ignore-daemonsets --delete-emptydir-data
   ```
 
-- `unattended-upgrades` is enabled and **kured may reboot the node automatically** after a kernel update. Plan around active streams.
+- `unattended-upgrades` is enabled and **kured may reboot the node automatically** after a kernel update (currently the 04:00–07:00 window). Plan around active streams. Do not delete `/var/run/reboot-required` to dodge the reboot; fix the module package first.
 - Optionally take a Proxmox backup first. Do not rely on a long-lived LVM snapshot; `local-lvm` free space is limited.
 
 Update:
@@ -286,6 +329,8 @@ sudo reboot
 After reboot:
 
 ```bash
+dpkg -l "linux-modules-extra-$(uname -r)"
+modinfo i915
 lspci -nnk -s 06:10.0
 ls -l /dev/dri/renderD128
 ls -l /lib/firmware/i915/adlp_guc_70.bin
@@ -303,12 +348,18 @@ kubectl uncordon k3s-gpu-worker
 If `/dev/dri` is missing after an update:
 
 ```bash
-sudo apt-get install -y linux-modules-extra-$(uname -r)
+# Install the generic metapackage so this cannot recur, plus the running
+# kernel's matching extras.
+sudo apt-get install -y linux-generic linux-modules-extra-$(uname -r)
 sudo curl -fsSL \
   -o /lib/firmware/i915/adlp_guc_70.bin \
   https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/i915/adlp_guc_70.bin
-sudo reboot
+sudo modprobe i915
 ```
+
+`modprobe` creates `/dev/dri/renderD128` immediately; a reboot is not required
+once the module is installed. Verify with `ls -l /dev/dri` and `vainfo`. If
+`modprobe` still fails, check `dmesg` for firmware/GuC errors before rebooting.
 
 Do **not** run `cloud-init clean` or re-enable cloud-init networking; the custom `ens18` netplan/udev setup must persist.
 
@@ -564,9 +615,9 @@ The GPU worker is ready to be the Silo transcode node:
 - Register the node in Silo at **Admin → Playback → Nodes** with matching `NODE_NAME` / `NODE_URL`. The prepared manifests use `gpu-worker` and `http://silo-transcode.media.svc.cluster.local:8080`.
 - Keep the main Silo server integrated (or API) so CPU fallback still works if the GPU worker is down.
 
-The manifests are in `kubernetes/apps/media/silo/` (prepared 2026-11-04; not
-committed or deployed yet). The transcode scratch is a 10 GiB `emptyDir` for the
-initial rollout; see the app README for the 4K/disk caveat.
+The manifests are in `kubernetes/apps/media/silo/`. The transcode scratch is a
+10 GiB `emptyDir` for the initial rollout; see the app README for the 4K/disk
+caveat.
 
 Do **not** use `pcie=1` for this iGPU on `pve4`, and do not add display-passthrough flags (`x-vga`, ROM files, `vga: none`) for a headless VA-API worker.
 
@@ -580,7 +631,8 @@ Do **not** use `pcie=1` for this iGPU on `pve4`, and do not add display-passthro
 - [x] Remove the stale Longhorn node `k3s-control2` after deleting the expendable `games/epicgames-config-v2` volume.
 - [x] Test VM 405 reboot with the GPU attached (2026-11-04): `pve4` stayed responsive, the iGPU came back as `i915` with `/dev/dri/renderD128` and iHD `vainfo`, and the node returned `Ready`.
 - [x] Make the Cilium `label-control-plane` init container robust using the node IP (`status.hostIP`) and verify a Cilium rollout in a maintenance window.
-- [ ] Deploy Silo server + transcode worker; register the node in Silo.
+- [x] Deploy Silo server + transcode worker; register the node in Silo.
+- [x] 2026-12-04: fix the GPU worker after kernel `6.8.0-151` booted without `linux-modules-extra`; moved from `linux-virtual` to `linux-generic`, loaded i915, and verified QSV on `/dev/dri/renderD128`.
 
 The two remaining detached/`unknown` Longhorn volumes (`pvc-ab16c80b-cd4d-40a8-b165-1fb948b89243` / `media/kometa-config` and `pvc-bbbe2576-114f-4f5e-b31b-e32fc7a24e34` / `home/babybuddy-config`) are pre-existing and still bound to their PVCs; leave them alone unless their data is declared expendable.
 

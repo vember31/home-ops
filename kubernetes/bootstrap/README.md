@@ -41,6 +41,18 @@ Install packages:
 ```
 sudo apt install -y nfs-common open-iscsi multipath-tools cryptsetup dmsetup qemu-guest-agent unattended-upgrades
 ```
+
+On the **GPU worker** (or any node that needs `linux-modules-extra`, such as
+i915 for the Intel iGPU), also install `linux-generic`:
+```
+sudo apt install -y linux-generic
+```
+
+`linux-virtual` only depends on `linux-image-virtual`; it does **not** pull
+`linux-modules-extra-<version>-generic`. A kernel update without those extras
+boots without `/dev/dri/renderD128`, which breaks Silo hardware transcoding.
+See [the GPU worker runbook](../../docs/runbooks/gpu-worker-and-control-plane-layout.md#guest-packages--firmware).
+
 Configure Unattended Upgrades and enable OS package upgrades:
 ```
 sudo dpkg-reconfigure -plow unattended-upgrades && sudo sed -i 's|//\s*"\${distro_id}:\${distro_codename}-updates";|"\${distro_id}:\${distro_codename}-updates";|' /etc/apt/apt.conf.d/50unattended-upgrades
