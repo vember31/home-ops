@@ -130,6 +130,11 @@ customDNS:
     ${GUEST_CIDR}, ${IOT_CIDR}:
       silo.${SECRET_DOMAIN}: ${TRAEFIK_IP}
       silo-jf.${SECRET_DOMAIN}: ${TRAEFIK_IP}
+    # In-cluster Gatus checks use the public hostnames; resolve them to
+    # Traefik so the checks do not hairpin through the WAN.
+    ${POD_CIDR}, ${SERVICE_CIDR}:
+      silo.${SECRET_DOMAIN}: ${TRAEFIK_IP}
+      silo-jf.${SECRET_DOMAIN}: ${TRAEFIK_IP}
 
 connectIPVersion: v4
 

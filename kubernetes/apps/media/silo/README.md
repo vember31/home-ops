@@ -261,8 +261,12 @@ ssh duke@192.168.2.15 'ls -ln /dev/dri; LIBVA_DRIVER_NAME=iHD vainfo --display d
 - WAN TCP 443 is the only public port. Port 80 is not forwarded, so clients
   must use `https://` explicitly.
 - Blocky resolves `silo` and `silo-jf` to Traefik for the secure LAN, VPN,
-  Guest, and IoT networks, so media traffic stays local. Other networks use the
-  public record and connect over the WAN.
+  Guest, IoT, pod, and service networks, so media traffic and the in-cluster
+  Gatus checks stay local. Other networks use the public record and connect
+  over the WAN.
+- The Gatus checks for both hostnames are in the `external` group and use the
+  public URLs through Blocky, so they exercise the public ingress without
+  hairpinning through the WAN.
 - The app pods set `net.ipv4.tcp_wmem` to `4096 16384 67108864` so Silo can
   autotune its TCP send buffer for remote streams. Without it, Silo logs
   `no_net_admin` and the kernel caps the buffer at 4 MiB.

@@ -9,9 +9,12 @@ data:
   config.yaml: |
     endpoints:
       - name: "silo-jf"
-        group: internal
-        url: "http://silo-app.media.svc.cluster.local:8096/System/Info/Public"
+        group: external
+        url: "https://${GATUS_SUBDOMAIN}-jf.${SECRET_DOMAIN}/System/Info/Public"
         interval: 1m
+        client:
+          dns-resolver: tcp://${BLOCKY_IP}:53
+          timeout: 60s
         conditions:
           - "[STATUS] == 200"
         alerts:
