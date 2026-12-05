@@ -12,6 +12,7 @@ spec:
       value: silo
   users:
     userRefs:
+      - name: as
       - name: dm
       - name: emm
       - name: mfm

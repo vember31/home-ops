@@ -84,7 +84,8 @@ init container.
 
 Flux creates the Pocket ID side of the integration:
 
-- `PocketIDUserGroup/silo-users` in `security` (members: `dm`, `emm`, `mfm`)
+- `PocketIDUserGroup/silo-users` in `security` (members: `as`, `dm`, `emm`,
+  `mfm`)
 - `PocketIDOIDCClient/silo` in `media`, which creates the `Silo` client and
   writes its credentials to the `silo-oidc-credentials` Secret
 
