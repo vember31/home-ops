@@ -32,3 +32,11 @@ targets:
     token: {{ .PLEX_TOKEN }}
     refresh: true
     analyze: true
+
+  silo:
+    type: jellyfin
+    url: http://silo-app.media.svc.cluster.local:8096
+    token: {{ .SILO_TOKEN }}
+    # Silo implements Jellyfin's Library/Media/Updated autoscan endpoint but not
+    # item-level refresh, so send path-scoped scans instead.
+    refresh_metadata: false

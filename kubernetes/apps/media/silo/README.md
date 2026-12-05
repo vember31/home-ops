@@ -127,6 +127,18 @@ If the operator ever rotates the client secret, update **Client secret** in
 Silo. The client's `clientSecretOverlap: 168h` keeps the previous secret valid
 for seven days while that change is made.
 
+## Autopulse scans
+
+Autopulse pushes file-scoped updates to Silo through the Jellyfin-compatible
+listener on port `8096`. Silo implements Jellyfin's
+`POST /Library/Media/Updated` autoscan endpoint, so autopulse's Silo target uses
+`refresh_metadata: false`.
+
+Create an API key under **Admin → Sign-in & Security → API Keys**, owned by an
+admin account, and add it to the existing `silo` GitLab CI/CD variable as
+`SILO_TOKEN`. Silo requires an admin key for the autoscan endpoint. The
+autopulse ExternalSecret reads the token from there.
+
 ## CPU fallback
 
 The `silo` server runs in the default `integrated` mode and has no `/dev/dri`,
