@@ -96,15 +96,32 @@ spec:
     # WAF: the Traefik bouncer plugin forwards every request here for in-band
     # analysis (virtual patching + generic web attack rules). Decisions feed the
     # LAPI and are enforced by the bouncer in stream mode.
+    #
+    # GeoIP allowlist: the local/geoip-block config appends a pre_eval hook to
+    # crowdsecurity/appsec-default that drops any in-band request whose client
+    # IP does not geolocate to the US. The empty string is allowed deliberately
+    # so private/LAN and unknown-GeoIP sources (split-horizon clients) are not
+    # locked out. DropRequest returns 403 and raises an alert, which the
+    # profile above turns into a 4h ban for the bouncer's stream cache.
     appsec:
       enabled: true
       acquisitions:
         - source: appsec
           listen_addr: "0.0.0.0:7422"
           path: /
-          appsec_config: crowdsecurity/appsec-default
+          appsec_configs:
+            - crowdsecurity/appsec-default
+            - local/geoip-block
           labels:
             type: appsec
+      configs:
+        geoip-block.yaml: |
+          name: local/geoip-block
+          default_remediation: ban
+          pre_eval:
+            - filter: IsInBand == true && IPToCountry(req.RemoteAddr) not in ["US", ""]
+              apply:
+                - DropRequest("geoip-block: country not allowed")
       env:
         - name: COLLECTIONS
           value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules"
