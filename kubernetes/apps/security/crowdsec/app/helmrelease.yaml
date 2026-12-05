@@ -121,7 +121,7 @@ spec:
           pre_eval:
             - filter: IsInBand == true && IPToCountry(req.RemoteAddr) not in ["US", ""]
               apply:
-                - DropRequest("geoip-block: country not allowed")
+                - 'DropRequest("geoip-block country not allowed")'
       env:
         - name: COLLECTIONS
           value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules"
