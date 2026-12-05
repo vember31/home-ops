@@ -1640,19 +1640,19 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://ha.vember31.xyz/manifest.json
 Notes:
 
 - Public access only. Do not create a `ha.local.${SECRET_DOMAIN}` ingress, DNS record, or certificate; `external-dns` already excludes `local.${SECRET_DOMAIN}`. LAN clients use `https://ha.vember31.xyz` (resolved to Traefik by the local DNS override, §6.7.1), with `http://192.168.2.7:8123` as a direct fallback.
-- `networking-external-with-errors` already includes both protections: `crowdsec-bouncer` (with AppSec) and `cloudflare-ips` (Cloudflare proxy ranges plus the repo's secure/VPN/guest CIDRs). Do not add the individual middlewares as well; that duplicates the chain.
+- `networking-external-with-errors` already includes both protections: `crowdsec-bouncer` (with AppSec) and `cloudflare-ips` (Cloudflare proxy ranges plus the repo's secure/VPN CIDRs). Do not add the individual middlewares as well; that duplicates the chain.
 - `external-dns-cloudflare` runs with `--cloudflare-proxied`, and the explicit annotation keeps the intent visible. Cloudflare Access is a separate product and is not enabled; it would add another login prompt and complicate the HA mobile app/WebSocket.
 - The old Cloudflared tunnel can be kept (without the `ha.vember31.xyz` public hostname) for the 2–4 week rollback window. Delete it after the new HA is stable.
 
 #### 6.7.1 Local DNS override (split DNS)
 
-*Review 2026-11-11:* LAN clients should resolve `ha.vember31.xyz` to the Traefik LoadBalancer IP (`192.168.10.20`) instead of going out to Cloudflare and back. This keeps one hostname for internal and external use and removes the internet dependency for LAN access.
+*Review 2026-12-05:* Blocky answers `ha.vember31.xyz` and `vault.vember31.xyz` with the Traefik LoadBalancer IP (`192.168.10.20`) only for clients on the secure LAN (`192.168.2.0/24`) and VPN (`192.168.13.0/24`). IoT, Guest and every other network get the public Cloudflare answer and must egress to reach HA or Vaultwarden; this keeps private services off those VLANs and keeps one hostname for every client.
 
-- **Create it in the local DNS** (UDM or whatever resolver your clients use): `ha.vember31.xyz` → `192.168.10.20`, on every resolver that clients of HA use. If devices on other VLANs (IoT, guest) use the hostname, make sure their resolver has the override too.
-- **Timing:** create it at cutover T+47 (§8), *after* HA is serving through Traefik. Until then the old tunnel and HAOS still serve the name; an early override would send LAN clients to Traefik with nothing behind it.
-- **Rollback:** remove the override *first* in any rollback (§11), otherwise LAN clients keep resolving to Traefik while HA is scaled to zero.
-- **Allowlist:** LAN clients reach Traefik with their real source IP, so the `cloudflare-ips` part of `networking-external-with-errors` must include every client CIDR that should reach HA. The chain is documented as including the secure/VPN/guest CIDRs; verify that, and add the IoT CIDR only if a device there uses the hostname.
-- **Verify:** `dig +short ha.vember31.xyz` from a LAN client returns `192.168.10.20`; from a phone on cellular it returns Cloudflare addresses. `curl -sS -o /dev/null -w '%{http_code}\n' https://ha.vember31.xyz/manifest.json` returns 200 from both.
+- **Configure it in Blocky**, not on the UDM: `customDNS.clientMapping` keys the override by `${SECURE_CIDR}, ${VPN_CIDR}`. Do not add the override to resolvers used by IoT or Guest.
+- **Timing:** apply the Blocky change at cutover T+47 (§8), *after* HA is serving through Traefik. Until then the old tunnel and HAOS still serve the name; an early override would send secure LAN clients to Traefik with nothing behind it.
+- **Rollback:** remove the override *first* in any rollback (§11), otherwise secure LAN clients keep resolving to Traefik while HA is scaled to zero.
+- **Allowlist:** secure/VPN clients reach Traefik with their real source IP, so the `cloudflare-ips` part of `networking-external-with-errors` must include those CIDRs; it does. Guest is intentionally absent from that list, and IoT was never on it, so both VLANs must use the public Cloudflare path.
+- **Verify:** `dig +short ha.vember31.xyz` from a secure/VPN client returns `192.168.10.20`; from an IoT/Guest client and from cellular it returns Cloudflare addresses. `curl -sS -o /dev/null -w '%{http_code}\n' https://ha.vember31.xyz/manifest.json` returns 200 through both paths.
 - **Certificates** are unaffected: cert-manager uses DNS-01 against Cloudflare, so the same certificate is served to LAN and WAN clients.
 - Internal URL still needs setting explicitly (§7.5 step 7).
 

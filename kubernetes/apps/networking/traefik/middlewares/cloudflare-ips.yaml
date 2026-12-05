@@ -1,4 +1,7 @@
 ---
+# Cloudflare edge ranges plus the networks that blocky resolves public
+# hostnames to Traefik for. IoT and Guest are deliberately absent: they get
+# public DNS answers and must egress through Cloudflare to reach these services.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
@@ -29,6 +32,5 @@ spec:
       - 2405:8100::/32
       - 2a06:98c0::/29
       - 2c0f:f248::/32
-      - ${SECURE_CIDR} #for supporting an internal redirect for vaultwarden
-      - ${VPN_CIDR} #for supporting an internal redirect for vaultwarden
-      - ${GUEST_CIDR} #for supporting an internal redirect for vaultwarden
+      - ${SECURE_CIDR} # split-horizon DNS for vault and ha
+      - ${VPN_CIDR} # split-horizon DNS for vault and ha

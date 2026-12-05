@@ -115,9 +115,14 @@ customDNS:
     pve5.${SECRET_DOMAIN}: ${PVE_5}
     pve6.${SECRET_DOMAIN}: ${PVE_6}
     pve7.${SECRET_DOMAIN}: ${PVE_7}
-    vault.${SECRET_DOMAIN}: ${TRAEFIK_IP}
     jellyfin.${SECRET_DOMAIN}: ${TRAEFIK_IP}
-    ha.${SECRET_DOMAIN}: ${TRAEFIK_IP}
+  # Split horizon: only the private LAN and VPN get the internal Traefik IP
+  # for these public hostnames. IoT, Guest and every other client fall through
+  # to the upstream resolvers and must reach the services over the internet.
+  clientMapping:
+    ${SECURE_CIDR}, ${VPN_CIDR}:
+      vault.${SECRET_DOMAIN}: ${TRAEFIK_IP}
+      ha.${SECRET_DOMAIN}: ${TRAEFIK_IP}
 
 connectIPVersion: v4
 
