@@ -260,10 +260,10 @@ ssh duke@192.168.2.15 'ls -ln /dev/dri; LIBVA_DRIVER_NAME=iHD vainfo --display d
   the error pages in front of the app without the Cloudflare IP allowlist.
 - WAN TCP 443 is the only public port. Port 80 is not forwarded, so clients
   must use `https://` explicitly.
-- Blocky resolves `silo` and `silo-jf` to Traefik for the secure LAN, VPN,
-  Guest, IoT, pod, and service networks, so media traffic and the in-cluster
-  Gatus checks stay local. Other networks use the public record and connect
-  over the WAN.
+- Blocky's global `customDNS.mapping` resolves `silo` and `silo-jf` to
+  Traefik for every internal client, including Guest, IoT, and the in-cluster
+  Gatus checks, so media traffic stays on the LAN. External clients use the
+  public DNS record and connect over the WAN.
 - The Gatus checks for both hostnames are in the `external` group and use the
   public URLs through Blocky, so they exercise the public ingress without
   hairpinning through the WAN.
