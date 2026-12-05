@@ -15,6 +15,13 @@ Silo media server plus a GPU transcode node pinned to `k3s-gpu-worker`.
   - `NODE_URL=http://silo-transcode.media.svc.cluster.local:8080`
   - `/dev/dri` mounted from the host
   - Supplemental groups `44` (video) and `992` (render)
+- DNS-only public ingress for the web/API and Jellyfin-compatible listeners
+  - `https://silo.${SECRET_DOMAIN}` → port `8080`
+  - `https://silo-jf.${SECRET_DOMAIN}` → port `8096`
+  - `external-direct-with-errors` (CrowdSec AppSec + error pages, no Cloudflare
+    IP allowlist)
+  - Cloudflare proxy disabled so video streaming is not subject to the free-tier
+    proxy limits
 
 Both workloads use the existing CNPG `postgres-18` cluster and Dragonfly. The
 database `silo` and the `vector`, `pg_trgm`, and `citext` extensions are created
@@ -50,7 +57,9 @@ init container.
 
 ## After the first reconcile
 
-1. Open `https://silo.local.${SECRET_DOMAIN}` and create the admin account.
+1. Open `https://silo.${SECRET_DOMAIN}` and create the admin account. LAN, VPN,
+   Guest, and IoT clients resolve the hostname to Traefik through Blocky;
+   everything else uses the public DNS record.
 2. Add libraries using the mounted paths:
    - `/media/movies`
    - `/media/tv`
@@ -84,17 +93,22 @@ is assigned when the plugin is installed. The client therefore registers
 wildcard callback URLs:
 
 ```text
-https://silo.local.${SECRET_DOMAIN}/api/v2/auth/oauth/*/callback
-https://silo.local.${SECRET_DOMAIN}/api/v1/auth/oauth/*/callback
+https://silo.${SECRET_DOMAIN}/api/v2/auth/oauth/*/callback
+https://silo.${SECRET_DOMAIN}/api/v1/auth/oauth/*/callback
 ```
+
+Pocket ID itself stays behind the Cloudflare proxy at
+`https://id.${SECRET_DOMAIN}`. Only Silo is DNS-only; the login redirect works
+across the two hostnames.
 
 Silo has no environment variables for OIDC or plugin settings. The plugin is
 installed and configured in the admin UI, and its settings are stored in Silo's
 database. After the first reconcile:
 
-1. Sign in to `https://silo.local.${SECRET_DOMAIN}` and complete onboarding.
-2. Set **Silo public URL** under **Admin → Server → General** to
-   `https://silo.local.${SECRET_DOMAIN}`. The sign-in page does not show a
+1. Sign in to `https://silo.${SECRET_DOMAIN}` and complete onboarding.
+2. Confirm **Silo public URL** under **Admin → Server → General** is
+   `https://silo.${SECRET_DOMAIN}`. It is set by `SILO_PUBLIC_URL` in the
+   HelmRelease and is read-only in the UI. The sign-in page does not show a
    redirect URI until this is set.
 3. Install **OpenID Connect Sign-in** under
    **Admin → Integrations → Plugins → Catalog**.
@@ -112,7 +126,7 @@ database. After the first reconcile:
 5. Run **Test the connection**, then **Turn on**.
 6. Keep `dm` able to sign in with a Silo password (or another break-glass
    admin). If the provider is unavailable, use
-   `https://silo.local.${SECRET_DOMAIN}/login?local=1`.
+   `https://silo.${SECRET_DOMAIN}/login?local=1`.
 
 Read the generated client credentials with:
 
@@ -197,7 +211,7 @@ S3 or a shared RWX volume first.
 
 Update the transcode node before the server when a Silo release says the node
 protocol changed. Both workloads currently use the same `latest` image pinned by
-digest (`sha256:c7b19fe…`).
+digest (`sha256:749014b…`).
 
 Before updating, take a CNPG backup and remember that database migrations cannot
 be rolled back by reverting the image.
@@ -210,6 +224,17 @@ kubectl -n media logs deploy/silo -f
 kubectl -n media logs deploy/silo-transcode -f
 kubectl -n media get pvc silo-config
 ```
+
+Confirm the public DNS records are not proxied and the direct origin answers:
+
+```bash
+dig +short silo.${SECRET_DOMAIN} @1.1.1.1
+dig +short silo-jf.${SECRET_DOMAIN} @1.1.1.1
+curl -sSI https://silo.${SECRET_DOMAIN}/api/v1/health
+```
+
+The `dig` answers should be the WAN IP (`ipv4.${SECRET_DOMAIN}`), not a
+Cloudflare address in `104.16.0.0/13` or `172.64.0.0/13`.
 
 On `k3s-gpu-worker`, confirm the device is still present:
 
@@ -225,7 +250,22 @@ ssh duke@192.168.2.15 'ls -ln /dev/dri; LIBVA_DRIVER_NAME=iHD vainfo --display d
 - The `silo-config` PVC holds local artwork, plugins, uploads, downloaded
   subtitles, and Jellyfin compatibility assets. Back it up with the database.
 - `SILO_TRUSTED_PROXIES` is set to the pod CIDR so Traefik can supply the real
-  client address.
+  client address. `SILO_PUBLIC_URL` and `SILO_JELLYFIN_PUBLIC_URL` set the
+  canonical URLs in `server_settings` at startup.
 - The Jellyfin-compatible listener is exposed at
-  `https://silo-jf.local.${SECRET_DOMAIN}`.
-- Both hostnames are internal-only; no external ingress is configured.
+  `https://silo-jf.${SECRET_DOMAIN}`.
+- Both hostnames are public, DNS-only Cloudflare records. The Cloudflare proxy
+  is disabled so streaming is not subject to the free-tier proxy limits; the
+  ingresses use `external-direct-with-errors`, which keeps CrowdSec AppSec and
+  the error pages in front of the app without the Cloudflare IP allowlist.
+- WAN TCP 443 is the only public port. Port 80 is not forwarded, so clients
+  must use `https://` explicitly.
+- Blocky resolves `silo` and `silo-jf` to Traefik for the secure LAN, VPN,
+  Guest, and IoT networks, so media traffic stays local. Other networks use the
+  public record and connect over the WAN.
+- The app pods set `net.ipv4.tcp_wmem` to `4096 16384 67108864` so Silo can
+  autotune its TCP send buffer for remote streams. Without it, Silo logs
+  `no_net_admin` and the kernel caps the buffer at 4 MiB.
+- The old `silo.local.${SECRET_DOMAIN}` and `silo-jf.local.${SECRET_DOMAIN}`
+  ingress hostnames are gone. Use the public hostnames on every network; use
+  `https://silo.${SECRET_DOMAIN}/login?local=1` for password break-glass.

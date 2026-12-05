@@ -15,11 +15,11 @@ spec:
   # assigned when the OpenID Connect Sign-in plugin is installed in the UI.
   # Pocket ID's wildcard matches that single path segment.
   callbackUrls:
-    - https://${GATUS_SUBDOMAIN:-${APP}}.local.${SECRET_DOMAIN}/api/v2/auth/oauth/*/callback
-    - https://${GATUS_SUBDOMAIN:-${APP}}.local.${SECRET_DOMAIN}/api/v1/auth/oauth/*/callback
+    - https://${GATUS_SUBDOMAIN:-${APP}}.${SECRET_DOMAIN}/api/v2/auth/oauth/*/callback
+    - https://${GATUS_SUBDOMAIN:-${APP}}.${SECRET_DOMAIN}/api/v1/auth/oauth/*/callback
   logoutCallbackUrls:
-    - https://${GATUS_SUBDOMAIN:-${APP}}.local.${SECRET_DOMAIN}/login
-  launchUrl: https://${GATUS_SUBDOMAIN:-${APP}}.local.${SECRET_DOMAIN}
+    - https://${GATUS_SUBDOMAIN:-${APP}}.${SECRET_DOMAIN}/login
+  launchUrl: https://${GATUS_SUBDOMAIN:-${APP}}.${SECRET_DOMAIN}
   pkceEnabled: true
   clientSecretOverlap: "168h"
   allowedUserGroups:

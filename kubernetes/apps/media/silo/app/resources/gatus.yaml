@@ -10,10 +10,8 @@ data:
     endpoints:
       - name: "silo-jf"
         group: internal
-        url: "https://${GATUS_SUBDOMAIN}-jf.local.${SECRET_DOMAIN}/System/Info/Public"
+        url: "http://silo-app.media.svc.cluster.local:8096/System/Info/Public"
         interval: 1m
-        client:
-          dns-resolver: tcp://${BLOCKY_IP}:53
         conditions:
           - "[STATUS] == 200"
         alerts:

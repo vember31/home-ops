@@ -119,10 +119,17 @@ customDNS:
   # Split horizon: only the private LAN and VPN get the internal Traefik IP
   # for these public hostnames. IoT, Guest and every other client fall through
   # to the upstream resolvers and must reach the services over the internet.
+  # Silo is the exception: media clients on Guest and IoT also resolve locally
+  # so streaming stays on the LAN.
   clientMapping:
     ${SECURE_CIDR}, ${VPN_CIDR}:
       vault.${SECRET_DOMAIN}: ${TRAEFIK_IP}
       ha.${SECRET_DOMAIN}: ${TRAEFIK_IP}
+      silo.${SECRET_DOMAIN}: ${TRAEFIK_IP}
+      silo-jf.${SECRET_DOMAIN}: ${TRAEFIK_IP}
+    ${GUEST_CIDR}, ${IOT_CIDR}:
+      silo.${SECRET_DOMAIN}: ${TRAEFIK_IP}
+      silo-jf.${SECRET_DOMAIN}: ${TRAEFIK_IP}
 
 connectIPVersion: v4
 

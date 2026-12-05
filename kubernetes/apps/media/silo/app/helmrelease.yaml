@@ -60,6 +60,11 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+        # Raise the per-pod TCP send-buffer ceiling so Silo can autotune for
+        # remote streams instead of being capped at the node's 4 MiB maximum.
+        sysctls:
+          - name: net.ipv4.tcp_wmem
+            value: "4096 16384 67108864"
 
     controllers:
       silo:
@@ -102,6 +107,8 @@ spec:
               HOME: /tmp
               SILO_METRICS_LISTEN: :9091
               SILO_PLUGIN_CACHE_DIR: /config/silo/plugins
+              SILO_PUBLIC_URL: https://${GATUS_SUBDOMAIN}.${SECRET_DOMAIN}
+              SILO_JELLYFIN_PUBLIC_URL: https://${GATUS_SUBDOMAIN}-jf.${SECRET_DOMAIN}
               SILO_TRUSTED_PROXIES: ${POD_CIDR}
               SILO_SHUTDOWN_DELAY: "0"
               POSTGRES_TUNE: "off"
@@ -278,20 +285,21 @@ spec:
         enabled: true
         annotations:
           cert-manager.io/cluster-issuer: letsencrypt-production
-          external-dns.alpha.kubernetes.io/target: traefik.local.${SECRET_DOMAIN}
-          traefik.ingress.kubernetes.io/router.middlewares: networking-internal-media-with-errors@kubernetescrd
+          external-dns.kubernetes.io/target: "ipv4.${SECRET_DOMAIN}"
+          external-dns.kubernetes.io/cloudflare-proxied: "false"
+          traefik.ingress.kubernetes.io/router.middlewares: networking-external-direct-with-errors@kubernetescrd
           hajimari.io/icon: mdi-filmstrip
           hajimari.io/info: Media Server
-          hajimari.io/url: https://${GATUS_SUBDOMAIN}.local.${SECRET_DOMAIN}
+          hajimari.io/url: https://${GATUS_SUBDOMAIN}.${SECRET_DOMAIN}
           gethomepage.dev/enabled: "true"
           gethomepage.dev/description: Media Server
           gethomepage.dev/group: Media
           gethomepage.dev/icon: https://siloserver.org/brand/silo-wordmark-white.svg
           gethomepage.dev/name: Silo
-          gethomepage.dev/href: https://${GATUS_SUBDOMAIN}.local.${SECRET_DOMAIN}
+          gethomepage.dev/href: https://${GATUS_SUBDOMAIN}.${SECRET_DOMAIN}
           gethomepage.dev/siteMonitor: http://silo-app.media.svc.cluster.local:8080/api/v1/health
         hosts:
-          - host: &host ${GATUS_SUBDOMAIN}.local.${SECRET_DOMAIN}
+          - host: &host ${GATUS_SUBDOMAIN}.${SECRET_DOMAIN}
             paths:
               - path: /
                 service:
@@ -305,10 +313,11 @@ spec:
         enabled: true
         annotations:
           cert-manager.io/cluster-issuer: letsencrypt-production
-          external-dns.alpha.kubernetes.io/target: traefik.local.${SECRET_DOMAIN}
-          traefik.ingress.kubernetes.io/router.middlewares: networking-internal-media-with-errors@kubernetescrd
+          external-dns.kubernetes.io/target: "ipv4.${SECRET_DOMAIN}"
+          external-dns.kubernetes.io/cloudflare-proxied: "false"
+          traefik.ingress.kubernetes.io/router.middlewares: networking-external-direct-with-errors@kubernetescrd
         hosts:
-          - host: &jfHost ${GATUS_SUBDOMAIN}-jf.local.${SECRET_DOMAIN}
+          - host: &jfHost ${GATUS_SUBDOMAIN}-jf.${SECRET_DOMAIN}
             paths:
               - path: /
                 service:
