@@ -26,11 +26,6 @@
       "source_instance": "default",
       "target_instance": "default",
       "mode": "one-way",
-      "match_users": true,
-      "user_matches": {
-        "1": "f3e39d04-1867-43b3-b649-c5875b31eccf",
-        "14095409": "21bb6498-e469-42d1-8ef5-0db25b954d96"
-      },
       "features": {
         "history": {
           "enable": true
@@ -45,11 +40,6 @@
       "source_instance": "default",
       "target_instance": "default",
       "mode": "one-way",
-      "match_users": true,
-      "user_matches": {
-        "f3e39d04-1867-43b3-b649-c5875b31eccf": "1",
-        "21bb6498-e469-42d1-8ef5-0db25b954d96": "14095409"
-      },
       "features": {
         "history": {
           "enable": true
@@ -79,11 +69,6 @@
           "provider_instance": "default",
           "sink": "silo",
           "sink_instance": "default",
-          "match_users": true,
-          "user_matches": {
-            "1": "f3e39d04-1867-43b3-b649-c5875b31eccf",
-            "14095409": "21bb6498-e469-42d1-8ef5-0db25b954d96"
-          },
           "options": {
             "watch": {
               "manual_marks": false
@@ -97,11 +82,6 @@
           "provider_instance": "default",
           "sink": "plex",
           "sink_instance": "default",
-          "match_users": true,
-          "user_matches": {
-            "f3e39d04-1867-43b3-b649-c5875b31eccf": "1",
-            "21bb6498-e469-42d1-8ef5-0db25b954d96": "14095409"
-          },
           "options": {
             "watch": {
               "manual_marks": false
