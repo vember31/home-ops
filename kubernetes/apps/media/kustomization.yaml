@@ -13,6 +13,7 @@ resources:
   # Flux-Kustomizations
   - ./autopulse/ks.yaml
   - ./bookorbit/ks.yaml
+  - ./crosswatch/ks.yaml
   - ./dispatcharr/ks.yaml
   - ./isponsorblocktv/ks.yaml
   - ./kometa/ks.yaml

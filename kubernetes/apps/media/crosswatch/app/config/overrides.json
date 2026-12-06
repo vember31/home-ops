@@ -1,0 +1,90 @@
+{
+  "plex": {
+    "server_url": "http://plex.media.svc.cluster.local:32400",
+    "verify_ssl": false,
+    "account_token": "{{ .PLEX_TOKEN }}"
+  },
+  "silo": {
+    "server_url": "https://silo.${SECRET_DOMAIN}",
+    "verify_ssl": true
+  },
+  "features": {
+    "watch": {
+      "enabled": true
+    }
+  },
+  "pairs": [
+    {
+      "id": "pair_plex_silo",
+      "enabled": true,
+      "source": "PLEX",
+      "target": "SILO",
+      "source_instance": "default",
+      "target_instance": "default",
+      "mode": "one-way",
+      "features": {
+        "history": {
+          "enable": true
+        }
+      }
+    },
+    {
+      "id": "pair_silo_plex",
+      "enabled": true,
+      "source": "SILO",
+      "target": "PLEX",
+      "source_instance": "default",
+      "target_instance": "default",
+      "mode": "one-way",
+      "features": {
+        "history": {
+          "enable": true
+        }
+      }
+    }
+  ],
+  "scheduling": {
+    "enabled": true,
+    "mode": "daily_time",
+    "daily_time": "03:30"
+  },
+  "scrobble": {
+    "enabled": true,
+    "mode": "watch",
+    "sources": {
+      "watcher": true,
+      "webhook": false
+    },
+    "watch": {
+      "autostart": true,
+      "routes": [
+        {
+          "id": "route_plex_silo",
+          "enabled": true,
+          "provider": "plex",
+          "provider_instance": "default",
+          "sink": "silo",
+          "sink_instance": "default",
+          "options": {
+            "watch": {
+              "manual_marks": false
+            }
+          }
+        },
+        {
+          "id": "route_silo_plex",
+          "enabled": true,
+          "provider": "silo",
+          "provider_instance": "default",
+          "sink": "plex",
+          "sink_instance": "default",
+          "options": {
+            "watch": {
+              "manual_marks": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}
