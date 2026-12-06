@@ -7,8 +7,7 @@
   "silo": {
     "server_url": "https://silo.${SECRET_DOMAIN}",
     "verify_ssl": true,
-    "profile_id": "f3e39d04-1867-43b3-b649-c5875b31eccf",
-    "profile_name": "duke"
+    "profile_id": "f3e39d04-1867-43b3-b649-c5875b31eccf"
   },
   "tmdb": {
     "api_key": "{{ .TMDB_API_KEY }}"
