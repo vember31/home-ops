@@ -12,4 +12,5 @@ generatorOptions:
     kustomize.toolkit.fluxcd.io/substitute: enabled
 resources:
   - ./externalsecret.yaml
+  - ./externalsecret-bridge.yaml
   - ./helmrelease.yaml

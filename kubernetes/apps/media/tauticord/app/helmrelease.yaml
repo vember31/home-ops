@@ -84,6 +84,61 @@ spec:
               requests:
                 cpu: 10m
 
+          # Tautulli-compatible facade over Tracearr's public API, so tauticord
+          # can stay on its upstream release channel. Same pod, so tauticord
+          # talks to it on localhost and no Service/ingress is needed.
+          bridge:
+            image:
+              repository: ghcr.io/vember31/tauticord-tracearr-bridge
+              tag: 0.1.0@sha256:bcc4dd409c2a20b692e3ba6fd260cb2528bab640f68bced9bdf91aa0375b4cb9
+              pullPolicy: IfNotPresent
+
+            env:
+              TZ: ${TIMEZONE}
+              TRACEARR_URL: http://tracearr.media.svc.cluster.local:3000
+              # any: the availability channel reads online while any server is up.
+              SERVER_STATUS_MODE: any
+              # Tracearr's public API exposes library ids and counts but no
+              # names. Names double as the merge key, so mirrored libraries on
+              # two servers collapse into one section instead of doubling.
+              LIBRARY_NAMES: "1=Movies,2=TV Shows,4=Anime,5=Movies 4K"
+
+            envFrom:
+              - secretRef:
+                  name: tauticord-bridge-secret
+
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 8181
+                  initialDelaySeconds: 5
+                  periodSeconds: 30
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /readyz
+                    port: 8181
+                  initialDelaySeconds: 5
+                  periodSeconds: 30
+
+            resources:
+              limits:
+                memory: 64Mi
+              requests:
+                cpu: 10m
+
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+
     persistence:
 
       config:

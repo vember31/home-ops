@@ -3,7 +3,7 @@
 
 # Tautulli settings
 Tautulli:
-  URL: "http://tautulli.media.svc.cluster.local:8181"
+  URL: "http://localhost:8181"  # tauticord-tracearr-bridge sidecar
   APIKey: "{{ .TC_TAUTULLI_KEY }}"
   UseSelfSignedCert: false
   RefreshSeconds: 120
@@ -17,7 +17,7 @@ Discord:
     - '{{ .TC_DISCORD_ADMIN_IDS }}' # Right-click on your profile picture -> "Copy ID"
   PostSummaryMessage: true
   AdminChannelName: 'tautulli-live'
-  EnableTermination: true #with v5.4.0
+  EnableTermination: false # bridge cannot stop streams: Tracearr public API is read-only
   EnableSlashCommands: true
   StatusMessage:
     Enable: true
@@ -66,7 +66,9 @@ Stats:
      LocalBandwidth:
        CustomEmoji: ''
        CustomName: 'LAN'
-       Enable: true
+       # Tracearr's public API does not expose the client IP, so LAN vs WAN
+       # cannot be split. Total bandwidth stays on Traffic above.
+       Enable: false
        VoiceChannelID: {{ .TC_LOCAL_BANDWIDTH_CHANNEL_ID }}
      PlexServerAvailability:
        CustomName: ''
@@ -76,7 +78,8 @@ Stats:
      RemoteBandwidth:
        CustomEmoji: ''
        CustomName: 'WAN'
-       Enable: true
+       # See LocalBandwidth: WAN would just duplicate the Traffic total.
+       Enable: false
        VoiceChannelID: {{ .TC_REMOTE_BANDWIDTH_CHANNEL_ID }}
      StreamCount:
         CustomEmoji: ''
@@ -98,7 +101,7 @@ Stats:
       - Name: "Movies"
         # A friendlier name for the library to use in Discord
         AlternateName: "Movies"
-        ID: 1
+        ID: 0  # 0 = resolve by name; ids are synthetic in the bridge
         Albums:
           CustomEmoji: ''
           CustomName: ''
@@ -142,7 +145,7 @@ Stats:
           Hours: 24
       - Name: "TV Shows"
         AlternateName: "TV Shows"
-        ID: 2
+        ID: 0  # 0 = resolve by name; ids are synthetic in the bridge
         Albums:
           CustomEmoji: ''
           CustomName: ''
@@ -171,7 +174,8 @@ Stats:
         Seasons:
           CustomName: 'TV Seasons'
           CustomEmoji: ''
-          Enable: true
+          # Tracearr's /libraries has no season count.
+          Enable: false
           VoiceChannelID: {{ .TC_SEASONS_COUNT_CHANNEL_ID }}
         Tracks:
           CustomEmoji: ''
