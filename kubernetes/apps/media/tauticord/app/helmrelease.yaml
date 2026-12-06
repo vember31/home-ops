@@ -101,7 +101,7 @@ spec:
               # Tracearr's public API exposes library ids and counts but no
               # names. Names double as the merge key, so mirrored libraries on
               # two servers collapse into one section instead of doubling.
-              LIBRARY_NAMES: "1=Movies,2=TV Shows,4=Anime,5=Movies 4K"
+              LIBRARY_NAMES: "1=Movies,2=TV Shows,4=Recordings,5=Movies 4K"
 
             envFrom:
               - secretRef:
