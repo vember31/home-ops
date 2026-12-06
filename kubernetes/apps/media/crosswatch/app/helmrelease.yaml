@@ -86,6 +86,11 @@ spec:
                 token = str((overrides.get("plex") or {}).get("account_token") or "").strip()
                 if not token or token[:2] == "{" + "{":
                     raise SystemExit("PLEX_TOKEN is empty or unrendered; refusing to merge overrides")
+                tmdb = overrides.get("tmdb")
+                if isinstance(tmdb, dict):
+                    tmdb_key = str(tmdb.get("api_key") or "").strip()
+                    if not tmdb_key or tmdb_key[:2] == "{" + "{":
+                        tmdb.pop("api_key", None)
                 deep_merge(cfg, overrides)
 
                 tmp_path = cfg_path.with_name("config.json.tmp")

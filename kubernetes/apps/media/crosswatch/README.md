@@ -28,13 +28,14 @@ off the public internet.
 On every pod start, the init container deep-merges it into CrossWatch's
 `config.json`; arrays such as `pairs` and `scrobble.watch.routes` are replaced.
 The file is rendered into the `crosswatch-secret` Secret by External Secrets, so
-`{{ .PLEX_TOKEN }}` comes from the existing `plex` GitLab variable and never
-appears in Git.
+`{{ .PLEX_TOKEN }}` comes from the `plex` GitLab variable and
+`{{ .TMDB_API_KEY }}` from the `tmdb` variable; neither appears in Git.
 
 What the overrides currently enforce:
 
 - Plex connection: `server_url`, `verify_ssl`, and `account_token`
-- Silo connection: `server_url` and `verify_ssl`
+- Silo connection: `server_url`, `verify_ssl`, `profile_id`, and `profile_name`
+- TMDb: `api_key` from the `tmdb` GitLab variable
 - Two one-way pairs, Plex → Silo and Silo → Plex, with **History** enabled
 - Daily schedule at `03:30` for all enabled pairs
 - Watcher enabled with Autostart and both routes, playback-only
@@ -50,9 +51,8 @@ positions should also be reconciled by the scheduled run.
 
 - Keys present in `overrides.json` are Git-owned. UI edits to them revert on the
   next pod restart.
-- Everything else is UI-owned, including Silo's access/refresh tokens and
-  selected profile, TMDb metadata, sync defaults, and any pairing options not
-  listed above.
+- Everything else is UI-owned, including Silo's access/refresh tokens, other
+  TMDb metadata, sync defaults, and any pairing options not listed above.
 - Because `pairs` and `scrobble.watch.routes` are arrays in the override, they
   are replaced wholesale. Pairs or routes created in the UI, and UI changes to
   their features/options, disappear on restart. Put the desired values in
@@ -132,10 +132,11 @@ days (CrossWatch renews active sessions), and an unwatched Silo title can
 suppress older watches. The tokens stay on the PVC and are not overwritten by
 `overrides.json`.
 
-### 4. Recommended metadata
+### 4. Verify TMDb
 
-Add a TMDb API key under **Settings → Connections → Add metadata → TMDb
-Metadata**. It improves matching between Plex and Silo.
+TMDb is pre-seeded from the `tmdb` GitLab variable (`TMDB_API_KEY`). Open
+**Settings → Connections → TMDb Metadata** and confirm the key is present. It
+improves matching between Plex and Silo.
 
 ### 5. Verify pairs, schedule, and Watcher
 
