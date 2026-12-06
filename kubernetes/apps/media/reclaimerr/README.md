@@ -33,8 +33,11 @@ value is this JSON object, with fresh values:
 }
 ```
 
-TMDb reuses the existing **`tmdb`** variable (`TMDB_API_KEY`); do not duplicate
-it. Both values are injected as `JWT_SECRET` and `ENCRYPTION_KEY`.
+TMDb uses the shared **`tmdb`** variable. It must contain both credentials:
+`TMDB_API_KEY` (the v3 API key, used by Kometa and Crosswatch) and
+`TMDB_API_READ_ACCESS_TOKEN` (the v4 read access token, used only by
+Reclaimerr because its TMDB client sends the credential as a Bearer token).
+Both `reclaimerr` values are injected as `JWT_SECRET` and `ENCRYPTION_KEY`.
 
 Store the JSON in Vaultwarden as well. `ENCRYPTION_KEY` decrypts service API
 keys and tokens in the database; losing it means re-entering every integration.
