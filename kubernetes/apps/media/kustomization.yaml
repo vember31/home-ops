@@ -23,6 +23,8 @@ resources:
   - ./seerr/ks.yaml
   - ./silo/ks.yaml
   - ./tauticord/ks.yaml
-  - ./tautulli/ks.yaml
+  # Temporarily disabled now that tauticord reads from Tracearr via the bridge.
+  # The config PVC is retained (retain: true), so history survives a re-enable.
+  # - ./tautulli/ks.yaml
   - ./tracearr/ks.yaml
   - ./vaultrequestrr/ks.yaml
