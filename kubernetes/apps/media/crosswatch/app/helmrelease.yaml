@@ -52,109 +52,12 @@ spec:
         replicas: 1
         strategy: Recreate
 
-        # Seerr-style overrides: enforce config/overrides.json on every start.
-        # Keys not present in the override stay owned by the UI.
-        initContainers:
-          merge-config:
-            image: &image
+        containers:
+          app:
+            image:
               repository: ghcr.io/cenodude/crosswatch
               tag: 0.16.1@sha256:7615764f339211407281ce66b4bba2152336fb46c79e02834a9fe4e6fa084075
               pullPolicy: IfNotPresent
-            command:
-              - python
-              - -B
-              - -c
-            args:
-              - |
-                import json
-                from pathlib import Path
-
-                cfg_path = Path("/config/config.json")
-                overrides_path = Path("/config/overrides.json")
-
-                def deep_merge(dst, src):
-                    for key, value in src.items():
-                        if isinstance(value, dict) and isinstance(dst.get(key), dict):
-                            deep_merge(dst[key], value)
-                        else:
-                            dst[key] = value
-
-                def merge_by_id(dst, src):
-                    if not isinstance(src, list):
-                        return dst
-                    live = dst if isinstance(dst, list) else []
-                    by_id = {}
-                    for row in live:
-                        if isinstance(row, dict) and str(row.get("id") or "").strip():
-                            by_id[str(row["id"])] = row
-                    out = []
-                    seen = set()
-                    for row in src:
-                        if not isinstance(row, dict):
-                            out.append(row)
-                            continue
-                        rid = str(row.get("id") or "").strip()
-                        current = by_id.get(rid) if rid else None
-                        if current is not None:
-                            deep_merge(current, row)
-                            out.append(current)
-                            seen.add(rid)
-                        else:
-                            out.append(row)
-                    for row in live:
-                        rid = str(row.get("id") or "").strip() if isinstance(row, dict) else ""
-                        if rid and rid in seen:
-                            continue
-                        out.append(row)
-                    return out
-
-                def merge_nested_list(root, overrides, keys):
-                    src = overrides
-                    for key in keys[:-1]:
-                        if not isinstance(src.get(key), dict):
-                            return
-                        src = src[key]
-                    leaf = keys[-1]
-                    src_list = src.get(leaf)
-                    if not isinstance(src_list, list):
-                        return
-                    dst = root
-                    for key in keys[:-1]:
-                        if not isinstance(dst.get(key), dict):
-                            dst[key] = {}
-                        dst = dst[key]
-                    dst[leaf] = merge_by_id(dst.get(leaf), src_list)
-                    src.pop(leaf, None)
-
-                cfg = {}
-                if cfg_path.exists() and cfg_path.stat().st_size:
-                    cfg = json.loads(cfg_path.read_text())
-                overrides = json.loads(overrides_path.read_text())
-                token = str((overrides.get("plex") or {}).get("account_token") or "").strip()
-                if not token or token[:2] == "{" + "{":
-                    raise SystemExit("PLEX_TOKEN is empty or unrendered; refusing to merge overrides")
-                tmdb = overrides.get("tmdb")
-                if isinstance(tmdb, dict):
-                    tmdb_key = str(tmdb.get("api_key") or "").strip()
-                    if not tmdb_key or tmdb_key[:2] == "{" + "{":
-                        tmdb.pop("api_key", None)
-                merge_nested_list(cfg, overrides, ("scrobble", "watch", "routes"))
-                merge_nested_list(cfg, overrides, ("pairs",))
-                deep_merge(cfg, overrides)
-
-                tmp_path = cfg_path.with_name("config.json.tmp")
-                tmp_path.write_text(json.dumps(cfg, indent=2) + "\n")
-                tmp_path.chmod(0o600)
-                tmp_path.replace(cfg_path)
-                print("merged overrides.json into config.json")
-            securityContext:
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities: { drop: ["ALL"] }
-
-        containers:
-          app:
-            image: *image
 
             env:
               TZ: ${TIMEZONE}
@@ -252,24 +155,6 @@ spec:
           ${APP}:
             app:
               - path: /config
-            merge-config:
-              - path: /config
-      overrides:
-        type: secret
-        name: crosswatch-secret
-        items:
-          - key: overrides.json
-            path: overrides.json
-        advancedMounts:
-          ${APP}:
-            merge-config:
-              - path: /config/overrides.json
-                subPath: overrides.json
-                readOnly: true
-            app:
-              - path: /tmp/overrides.json
-                subPath: overrides.json
-                readOnly: true
       tmp:
         type: emptyDir
         advancedMounts:

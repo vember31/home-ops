@@ -14,7 +14,6 @@ spec:
     - name: plex
     - name: silo
     - name: longhorn
-    - name: external-secrets-stores
   path: ./kubernetes/apps/media/crosswatch/app
   prune: true
   sourceRef:
