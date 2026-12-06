@@ -1,0 +1,212 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &name reclaimerr
+  namespace: media
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  install:
+    timeout: 10m
+    replace: true
+    crds: CreateReplace
+    createNamespace: true
+    remediation:
+      retries: 3
+
+  upgrade:
+    remediation:
+      remediateLastFailure: true
+      retries: 3
+      strategy: rollback
+    cleanupOnFail: true
+    crds: CreateReplace
+
+  test:
+    enable: true
+
+  rollback:
+    recreate: true
+    cleanupOnFail: true
+
+  uninstall:
+    keepHistory: false
+
+  maxHistory: 1
+
+  values:
+
+    controllers:
+      ${APP}:
+        enabled: true
+        type: deployment
+        # SQLite + in-process workflow locks: exactly one process may run.
+        # Recreate also releases the RWO data PVC before the new pod starts.
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        replicas: 1
+
+        containers:
+          app:
+            image:
+              repository: ghcr.io/jessielw/reclaimerr
+              tag: 0.6.23@sha256:fedeee7cd859b55adada2368324d740ffc870af6f7d3ee41c70dd8f2f64ea8ce
+              pullPolicy: IfNotPresent
+
+            env:
+              DATA_DIR: /app/data
+              API_HOST: 0.0.0.0
+              API_PORT: &port 8000
+              # Same-origin UI behind Traefik; keep CORS tight.
+              CORS_ORIGINS: https://${APP}.local.${SECRET_DOMAIN}
+              COOKIE_SECURE: "true"
+              # Traefik runs with externalTrafficPolicy: Local, so the peer IP is
+              # the real client IP. Trust the internal networks it serves.
+              PROXY_TRUSTED_HOSTS: ${SECURE_CIDR},${GUEST_CIDR},${IOT_CIDR},${VPN_CIDR},${POD_CIDR}
+              STORAGE_PRESSURE_LOCAL_ROOTS: '["/media","/media2"]'
+              UMASK: "022"
+              LOG_LEVEL: INFO
+              LOG_RETENTION_DAYS: "14"
+              HOME: /tmp
+              # NOTE: TZ is intentionally not set. The image entrypoint rewrites
+              # /etc/localtime, which cannot happen with a non-root user and a
+              # read-only root filesystem. The localtime file is mounted below
+              # instead, which is what Python and tzlocal read anyway.
+            envFrom:
+              - secretRef:
+                  name: reclaimerr-secret
+
+            resources:
+              requests:
+                cpu: 20m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  initialDelaySeconds: 15
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  initialDelaySeconds: 5
+                  periodSeconds: 5
+                  failureThreshold: 36
+
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+
+    service:
+      app:
+        controller: *name
+        ports:
+          http:
+            port: *port
+
+    ingress:
+      app:
+        enabled: true
+        annotations:
+          cert-manager.io/cluster-issuer: letsencrypt-production
+          external-dns.alpha.kubernetes.io/target: traefik.local.${SECRET_DOMAIN}
+          traefik.ingress.kubernetes.io/router.middlewares: networking-internal-with-errors@kubernetescrd
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/description: Media Reclaim
+          gethomepage.dev/group: Media
+          gethomepage.dev/icon: https://cdn.jsdelivr.net/gh/selfhst/icons/svg/reclaimerr.svg
+          gethomepage.dev/name: Reclaimerr
+          gethomepage.dev/siteMonitor: http://${APP}.media.svc.cluster.local:8000/health
+
+        hosts:
+          - host: &host ${APP}.local.${SECRET_DOMAIN}
+            paths:
+              - path: /
+                service:
+                  identifier: app
+                  port: http
+
+        tls:
+          - secretName: ${APP}-tls-production
+            hosts:
+              - *host
+
+    persistence:
+      # SQLite database, logs, avatars, and built-in backups. Must stay on
+      # single-writer block storage; SQLite is not supported on NFS.
+      config:
+        enabled: true
+        suffix: config
+        type: persistentVolumeClaim
+        storageClass: longhorn
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        retain: true
+        globalMounts:
+          - path: /app/data
+
+      # Writable scratch space for the isolated task workers.
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
+      # Provides the container clock without letting a non-root entrypoint
+      # rewrite /etc/localtime.
+      localtime:
+        type: hostPath
+        hostPath: /usr/share/zoneinfo/${TIMEZONE}
+        hostPathType: File
+        globalMounts:
+          - path: /etc/localtime
+            readOnly: true
+
+      # Same paths Plex and the *arr apps use, so Reclaimerr can match library
+      # files and perform its own delete/move fallback.
+      media:
+        type: persistentVolumeClaim
+        existingClaim: nfs-omv-media
+        globalMounts:
+          - path: /media
+      media2-movies:
+        type: persistentVolumeClaim
+        existingClaim: nfs-omv2-media-movies
+        globalMounts:
+          - path: /media2/movies
+      media2-tv:
+        type: persistentVolumeClaim
+        existingClaim: nfs-omv2-media-tv
+        globalMounts:
+          - path: /media2/tv
