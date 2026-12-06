@@ -79,6 +79,53 @@ spec:
                         else:
                             dst[key] = value
 
+                def merge_by_id(dst, src):
+                    if not isinstance(src, list):
+                        return dst
+                    live = dst if isinstance(dst, list) else []
+                    by_id = {}
+                    for row in live:
+                        if isinstance(row, dict) and str(row.get("id") or "").strip():
+                            by_id[str(row["id"])] = row
+                    out = []
+                    seen = set()
+                    for row in src:
+                        if not isinstance(row, dict):
+                            out.append(row)
+                            continue
+                        rid = str(row.get("id") or "").strip()
+                        current = by_id.get(rid) if rid else None
+                        if current is not None:
+                            deep_merge(current, row)
+                            out.append(current)
+                            seen.add(rid)
+                        else:
+                            out.append(row)
+                    for row in live:
+                        rid = str(row.get("id") or "").strip() if isinstance(row, dict) else ""
+                        if rid and rid in seen:
+                            continue
+                        out.append(row)
+                    return out
+
+                def merge_nested_list(root, overrides, keys):
+                    src = overrides
+                    for key in keys[:-1]:
+                        if not isinstance(src.get(key), dict):
+                            return
+                        src = src[key]
+                    leaf = keys[-1]
+                    src_list = src.get(leaf)
+                    if not isinstance(src_list, list):
+                        return
+                    dst = root
+                    for key in keys[:-1]:
+                        if not isinstance(dst.get(key), dict):
+                            dst[key] = {}
+                        dst = dst[key]
+                    dst[leaf] = merge_by_id(dst.get(leaf), src_list)
+                    src.pop(leaf, None)
+
                 cfg = {}
                 if cfg_path.exists() and cfg_path.stat().st_size:
                     cfg = json.loads(cfg_path.read_text())
@@ -91,6 +138,8 @@ spec:
                     tmdb_key = str(tmdb.get("api_key") or "").strip()
                     if not tmdb_key or tmdb_key[:2] == "{" + "{":
                         tmdb.pop("api_key", None)
+                merge_nested_list(cfg, overrides, ("scrobble", "watch", "routes"))
+                merge_nested_list(cfg, overrides, ("pairs",))
                 deep_merge(cfg, overrides)
 
                 tmp_path = cfg_path.with_name("config.json.tmp")
