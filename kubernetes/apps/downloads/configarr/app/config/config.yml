@@ -131,6 +131,14 @@ sonarr:
           fields:
             url: http://autopulse-app.media.svc.cluster.local:2875/triggers/sonarr
             method: 1
+        - name: VaultRequestrr
+          type: Webhook
+          events:
+            on_grab: true
+            on_download: true
+          fields:
+            url: !env VAULTREQUESTRR_ARR_WEBHOOK_URL
+            method: 1
 
 radarr:
   radarr:
@@ -250,6 +258,14 @@ radarr:
             on_movie_file_delete_for_upgrade: true
           fields:
             url: http://autopulse-app.media.svc.cluster.local:2875/triggers/radarr
+            method: 1
+        - name: VaultRequestrr
+          type: Webhook
+          events:
+            on_grab: true
+            on_download: true
+          fields:
+            url: !env VAULTREQUESTRR_ARR_WEBHOOK_URL
             method: 1
 
 # experimental support: check https://configarr.de/docs/configuration/experimental-support/#prowlarr-v1
