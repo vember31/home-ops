@@ -55,7 +55,7 @@ spec:
           app:
             image:
               repository: mccloud/subgen
-              tag: 2026.12.1-cpu@sha256:bbbdef632f2914d445858ce883e08d730f63a919a69787252e32425febb3073f
+              tag: 2026.12.2-cpu@sha256:e5653d2d9bdf0a38d3780169de6c4a610aa80210c5825f69d933c64f1145148a
               pullPolicy: IfNotPresent
 
             env:
