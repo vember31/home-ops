@@ -29,9 +29,14 @@ jobs:
             exit 1
           fi
 
+          # This workflow only owns the Cloudflare ranges. Preserve the
+          # hand-maintained header and internal CIDRs from the current file.
+          HEADER=$(sed -n '1,/^apiVersion:/p' "$FILE_PATH" | sed '$d')
+          INTERNAL=$(grep -E '^[[:space:]]+- \$\{[A-Z_]+\}' "$FILE_PATH" || true)
+
           # Write the manifest header
           {
-            echo "---"
+            echo "$HEADER"
             echo "apiVersion: traefik.io/v1alpha1"
             echo "kind: Middleware"
             echo "metadata:"
@@ -52,12 +57,10 @@ jobs:
             [ -n "$cidr" ] && echo "      - $cidr" >> "$FILE_PATH"
           done <<< "$IPV6"
 
-          # Add internal CIDRs
-          {
-            echo '      - ${SECURE_CIDR} #for supporting an internal redirect for vaultwarden'
-            echo '      - ${VPN_CIDR} #for supporting an internal redirect for vaultwarden'
-            echo '      - ${GUEST_CIDR} #for supporting an internal redirect for vaultwarden'
-          } >> "$FILE_PATH"
+          # Re-add the internal CIDRs verbatim
+          if [ -n "$INTERNAL" ]; then
+            echo "$INTERNAL" >> "$FILE_PATH"
+          fi
 
       - name: Create PR if changed
         run: |
