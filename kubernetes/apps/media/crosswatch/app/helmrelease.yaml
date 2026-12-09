@@ -56,7 +56,7 @@ spec:
           app:
             image:
               repository: ghcr.io/cenodude/crosswatch
-              tag: 0.16.1@sha256:7615764f339211407281ce66b4bba2152336fb46c79e02834a9fe4e6fa084075
+              tag: 0.16.2@sha256:d2374c7e5023e5b4d325103a32706195dc3ffe2e114bfcd06fe2f9dec5412695
               pullPolicy: IfNotPresent
 
             env:
