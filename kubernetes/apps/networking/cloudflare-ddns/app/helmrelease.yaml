@@ -51,7 +51,7 @@ spec:
             nameOverride: cloudflare-ddns
             image:
               repository: ghcr.io/hotio/cloudflareddns
-              tag: latest@sha256:9bd3e3a995f71cc59fe509f88478f731858b77445da1d1a2f2f98c3b3eb50d7f
+              tag: latest@sha256:ab9a2c7e6c5cddf9c543450a67218ab34aaa60460225e9bfeefc389130a61915
               pullPolicy: IfNotPresent
 
             env:
