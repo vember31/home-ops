@@ -259,6 +259,18 @@ ssh duke@192.168.2.15 'ls -ln /dev/dri; LIBVA_DRIVER_NAME=iHD vainfo --display d
   is disabled so streaming is not subject to the free-tier proxy limits; the
   ingresses use `external-direct-with-errors`, which keeps CrowdSec AppSec and
   the error pages in front of the app without the Cloudflare IP allowlist.
+- Because no Cloudflare WAF sits in front of these hostnames, CrowdSec carries
+  the whole edge policy for Silo: the `local/edge-waf` AppSec config adds the
+  US-only geo allowlist, per-IP rate ceilings on the login, device-code,
+  password-reset, Quick Connect, invitation/webhook-token and fingerprint
+  endpoints, and the scanner/path-traversal rules, while the
+  `local/edge-hardening` rule file rejects probes for PHP, dotfiles and dump
+  files. OWASP CRS runs out-of-band on the same AppSec instance, so Silo gets
+  SQLi/XSS/LFI/RCE coverage without single-hit blocking.
+- Trusted `SECURE_CIDR` and `VPN_CIDR` clients are matched by the
+  `trusted_networks_no_ban` LAPI profile before the default remediation, so a
+  WAF false positive can reject a request but never leaves a household or VPN
+  address with a 4h ban on every service behind the shared bouncer.
 - WAN TCP 443 is the only public port. Port 80 is not forwarded, so clients
   must use `https://` explicitly.
 - Blocky's global `customDNS.mapping` resolves `silo` and `silo-jf` to
