@@ -96,13 +96,13 @@ actions:
     arguments:
       - name: merge_mode
         title: Mode
-        description: Preview only lists what would be merged. Pick "Merge for real" to actually merge every matching PR.
-        default: preview
+        description: Merge for real merges every matching PR - pick "Preview only" to see what would happen without changing anything.
+        default: merge
         choices:
+          - title: Merge for real (default)
+            value: merge
           - title: Preview only (dry run)
             value: preview
-          - title: Merge for real
-            value: merge
 
       - name: pr_author
         title: PR author
@@ -144,7 +144,8 @@ actions:
       - name: delete_branch
         title: Delete source branch after merge
         type: checkbox
-        description: Only affects branches in this repository - branches from forks are never touched.
+        default: "1"
+        description: Checked by default. Only affects branches in this repository - branches from forks are never touched.
         choices:
           - title: "1"
             value: --delete-branches
