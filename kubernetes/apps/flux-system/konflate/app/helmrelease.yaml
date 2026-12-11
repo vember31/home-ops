@@ -41,6 +41,9 @@ spec:
     config:
       repo: github://vember31/home-ops
       publicUrl: https://konflate.local.${SECRET_DOMAIN}
+      # Render the live cluster only. Without this, flate also discovers the
+      # archived copies under .archive/ as separate cluster roots.
+      clusterPath: kubernetes/flux
       # Track the cluster this release installs into, so charts that gate on
       # the Kubernetes version or feature-gated APIs render like in-cluster.
       kubeVersion: '{{ .Capabilities.KubeVersion.Version }}'
