@@ -263,9 +263,8 @@ ssh duke@192.168.2.15 'ls -ln /dev/dri; LIBVA_DRIVER_NAME=iHD vainfo --display d
   the whole edge policy for Silo: the `local/edge-waf` AppSec config adds the
   US-only geo allowlist, per-IP rate ceilings on the login, device-code,
   password-reset, Quick Connect, invitation/webhook-token and fingerprint
-  endpoints, and the scanner/path-traversal rules, while the
-  `local/edge-hardening` rule file rejects probes for PHP, dotfiles and dump
-  files. OWASP CRS runs out-of-band on the same AppSec instance, so Silo gets
+  endpoints, and drops requests for scanner paths and traversal before the rule
+  sets run. OWASP CRS runs out-of-band on the same AppSec instance, so Silo gets
   SQLi/XSS/LFI/RCE coverage without single-hit blocking.
 - Trusted `SECURE_CIDR` and `VPN_CIDR` clients are matched by the
   `trusted_networks_no_ban` LAPI profile before the default remediation, so a

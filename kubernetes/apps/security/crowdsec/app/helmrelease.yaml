@@ -124,8 +124,6 @@ spec:
         edge-waf.yaml: |
           name: local/edge-waf
           default_remediation: ban
-          inband_rules:
-            - local/edge-hardening
           # Loaded from the rule file shipped with the crowdsecurity/crs-4.31
           # collection. The collection's own appsec-config is deliberately not
           # used: it calls SendAlert() on every match, which would turn a single
@@ -171,17 +169,18 @@ spec:
             - filter: IsInBand == true && req.URL.Path in ["/Users/Public", "/System/Info/Public"]
               apply:
                 - RateLimit("silo-fingerprint", "30/m")
-      rules:
-        edge-hardening.yaml: |
-          # Scanner and traversal rules for the hosts that terminate directly on
-          # Traefik (Silo today). Nothing here serves PHP, dotfiles or database
-          # dumps, and no route takes a filesystem path.
-          name: local/edge-hardening
-          description: "Reject scanner paths and path traversal"
-          seclang_rules:
-            - SecRule REQUEST_FILENAME "@pm /.env /.git/ /.svn/ /.aws/ id_rsa wp-login.php xmlrpc.php phpmyadmin /actuator/ server-status .DS_Store /vendor/phpunit" "id:9000101,phase:1,deny,status:403,log,msg:'edge: scanner path'"
-            - SecRule REQUEST_FILENAME "@contains .." "id:9000102,phase:1,deny,status:403,log,msg:'edge: path traversal'"
-            - SecRule REQUEST_URI "@rx (?i)%2e%2e" "id:9000103,phase:1,deny,status:403,log,msg:'edge: encoded path traversal'"
+            # Scanner paths and path traversal, dropped before the rule sets
+            # run. The hosts behind this config serve no PHP, dotfiles or
+            # database dumps, and no route takes a filesystem path, so there is
+            # nothing to exempt. Kept as a hook rather than an appsec-rules file
+            # because this CrowdSec version does not register local rule files.
+            - filter: >
+                IsInBand == true &&
+                (req.URL.Path matches `(?i)/(?:\.env|\.git/|\.svn/|\.aws/|wp-login\.php|xmlrpc\.php|phpmyadmin|actuator/|server-status|vendor/phpunit|id_rsa|\.DS_Store|backup\.sql|dump\.sql)` ||
+                 req.URL.Path contains ".." ||
+                 req.RequestURI matches `(?i)%2e%2e`)
+              apply:
+                - 'DropRequest("edge scanner or traversal path")'
       env:
         - name: COLLECTIONS
           value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/crs-4.31"
