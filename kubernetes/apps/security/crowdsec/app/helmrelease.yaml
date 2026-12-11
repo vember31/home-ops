@@ -97,40 +97,121 @@ spec:
     # analysis (virtual patching + generic web attack rules). Decisions feed the
     # LAPI and are enforced by the bouncer in stream mode.
     #
-    # GeoIP allowlist: the local/geoip-block config appends a pre_eval hook to
-    # crowdsecurity/appsec-default that drops any in-band request whose client
-    # IP does not geolocate to the US. The empty string is allowed deliberately
-    # so private/LAN and unknown-GeoIP sources (split-horizon clients) are not
-    # locked out. DropRequest returns 403 and raises an alert, which the
-    # profile above turns into a 4h ban for the bouncer's stream cache.
+    # OWASP CRS is loaded out-of-band. crowdsecurity/appsec-default only carries
+    # virtual patching and a handful of generic rules, so without CRS there is
+    # no SQLi/XSS/LFI/RCE detection at all. CRS matches are collected by the
+    # shipped crowdsecurity/crowdsec-appsec-outofband scenario (5 matches in
+    # 2 minutes before a ban), so nothing here blocks on a single hit.
+    #
+    # local/edge-waf adds the country allowlist and the per-route rate ceilings
+    # that Silo would otherwise get from the Cloudflare WAF, since it is the only
+    # service served straight from Traefik with no proxy in front.
     appsec:
       enabled: true
       acquisitions:
         - source: appsec
           listen_addr: "0.0.0.0:7422"
           path: /
+          # One routine per concurrent in-band evaluation. CRS doubles the rule
+          # count, so keep a second routine available for request latency.
+          routines: 2
           appsec_configs:
             - crowdsecurity/appsec-default
-            - local/geoip-block
+            - local/edge-waf
           labels:
             type: appsec
       configs:
-        geoip-block.yaml: |
-          name: local/geoip-block
+        edge-waf.yaml: |
+          name: local/edge-waf
           default_remediation: ban
+          inband_rules:
+            - local/edge-hardening
+          # Loaded from the rule file shipped with the crowdsecurity/crs-4.31
+          # collection. The collection's own appsec-config is deliberately not
+          # used: it calls SendAlert() on every match, which would turn a single
+          # CRS hit into a ban and bypass the leaky-bucket scenario.
+          outofband_rules:
+            - crowdsecurity/crs-4.31
           pre_eval:
+            # Country allowlist. Private/LAN and unknown-GeoIP sources resolve to
+            # "" and stay allowed so split-horizon clients are not locked out.
+            # DropRequest returns 403 and raises an alert, which the profile
+            # turns into a ban for the bouncer's stream cache.
             - filter: IsInBand == true && IPToCountry(req.RemoteAddr) not in ["US", ""]
               apply:
-                - 'DropRequest("geoip-block country not allowed")'
+                - 'DropRequest("country not allowed")'
+            # Rate ceilings. Silo has app-level limits as well; these are the
+            # IP-level backstop, and they cover the opaque-token endpoints where
+            # a single hit is worth more than the request. Keys must be literal
+            # and unique per RateLimit() call.
+            - filter: IsInBand == true && req.Method == "POST" && req.URL.Path in ["/api/v2/auth/login", "/Users/AuthenticateByName"]
+              apply:
+                - RateLimit("silo-login", "5/m")
+            # Device-code, password-reset and Quick Connect flows. The polling
+            # endpoints (/api/v2/auth/device/poll, /QuickConnect/Connect) are
+            # excluded because clients poll them every few seconds.
+            - filter: >
+                IsInBand == true && req.Method == "POST" &&
+                ((req.URL.Path startsWith "/api/v2/auth/device/" && !(req.URL.Path endsWith "/poll")) ||
+                 req.URL.Path startsWith "/api/v2/password-resets/" ||
+                 req.URL.Path == "/QuickConnect/Initiate" ||
+                 req.URL.Path == "/QuickConnect/Authorize")
+              apply:
+                - RateLimit("silo-auth-aux", "10/m")
+            # Invitation, autoscan, webhook-sync and plex-sync secrets live in
+            # the path, so repeated misses are enumeration.
+            - filter: >
+                IsInBand == true &&
+                (req.URL.Path startsWith "/api/v1/invitations/" ||
+                 req.URL.Path startsWith "/api/v2/invitations/" ||
+                 req.URL.Path contains "/webhooks/")
+              apply:
+                - RateLimit("silo-token-guess", "20/m")
+            # Username and server-fingerprint harvesting on the login screen.
+            - filter: IsInBand == true && req.URL.Path in ["/Users/Public", "/System/Info/Public"]
+              apply:
+                - RateLimit("silo-fingerprint", "30/m")
+      rules:
+        edge-hardening.yaml: |
+          # Scanner and traversal rules for the hosts that terminate directly on
+          # Traefik (Silo today). Nothing here serves PHP, dotfiles or database
+          # dumps, and no route takes a filesystem path.
+          name: local/edge-hardening
+          description: "Reject scanner paths and path traversal"
+          seclang_rules:
+            - SecRule REQUEST_FILENAME "@pm /.env /.git/ /.svn/ /.aws/ id_rsa wp-login.php xmlrpc.php phpmyadmin /actuator/ server-status .DS_Store /vendor/phpunit" "id:9000101,phase:1,deny,status:403,log,msg:'edge: scanner path'"
+            - SecRule REQUEST_FILENAME "@contains .." "id:9000102,phase:1,deny,status:403,log,msg:'edge: path traversal'"
+            - SecRule REQUEST_URI "@rx (?i)%2e%2e" "id:9000103,phase:1,deny,status:403,log,msg:'edge: encoded path traversal'"
       env:
         - name: COLLECTIONS
-          value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules"
+          value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/crs-4.31"
+      # CRS roughly doubles the rule set the engine holds in memory; the chart
+      # default of 250Mi is too tight for it.
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 1Gi
 
     # The HTTP notification plugin feeds locally-created decisions (with geo/AS
     # enrichment) into VictoriaMetrics as the `cs_lapi_decision` metric, which
     # powers the "Crowdsec Cyber Threat Insights" Grafana dashboard.
     config:
       profiles.yaml: |
+        # Household and VPN clients reach Traefik directly (Blocky resolves the
+        # public names to the LAN address), so a WAF false positive would ban
+        # them for 4h from every service behind the shared bouncer cache.
+        # Match them first, emit no decision and stop profile evaluation: the
+        # offending request is still rejected by AppSec, it just never becomes a
+        # standing ban. on_error defaults to break, hence the explicit continue.
+        name: trusted_networks_no_ban
+        filters:
+          - Alert.Remediation == true && Alert.GetScope() == "Ip" && (IpInRange(Alert.Source.IP, "${SECURE_CIDR}") || IpInRange(Alert.Source.IP, "${VPN_CIDR}"))
+        decisions: []
+        on_error: continue
+        on_success: break
+        ---
         name: default_ip_remediation
         filters:
           - Alert.Remediation == true && Alert.GetScope() == "Ip"
