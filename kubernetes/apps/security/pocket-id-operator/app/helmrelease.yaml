@@ -40,6 +40,9 @@ spec:
     operator:
       timezone: ${TIMEZONE}
       autoGenerateLogos: true
+      # Pocket ID v3 rejects most homarr "-light" dark-logo variants with 422.
+      # Every client sets a light logo and only Outline sets a dark one.
+      defaultDarkLogoUrl: ""
       resources:
         requests:
           cpu: 10m
