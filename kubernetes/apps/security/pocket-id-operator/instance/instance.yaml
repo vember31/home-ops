@@ -1,5 +1,5 @@
 ---
-# yaml-language-server: $schema=https://raw.githubusercontent.com/aclerici38/pocket-id-operator/v0.11.0/dist/schemas/pocketidinstance_v1alpha1.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/aclerici38/pocket-id-operator/v1.0.1/dist/schemas/pocketidinstance_v1alpha1.json
 apiVersion: pocketid.internal/v1alpha1
 kind: PocketIDInstance
 metadata:
@@ -9,12 +9,14 @@ metadata:
     app.kubernetes.io/name: pocket-id
 spec:
   deploymentType: Deployment
-  image: ghcr.io/pocket-id/pocket-id:v2.19.3-distroless@sha256:6a0045a89b80fa6624c091786e7be132a4dde880ca64727a6b019c056b091982
+  image: ghcr.io/pocket-id/pocket-id:v3.0.0@sha256:1245337d448f53626d7dad60babd8971360ffc1feef7950a49664b6ba69d7002
   appUrl: https://${GATUS_SUBDOMAIN}.${SECRET_DOMAIN}
   timezone: ${TIMEZONE}
   analyticsDisabled: true
   versionCheckDisabled: true
   auditLogRetentionDays: 30
+  uiConfigDisabled: true
+  trustedPlatform: CF-Connecting-IP
   trustedProxies:
     enabled: true
     cidrs:
@@ -64,10 +66,7 @@ spec:
           key: GMAIL_APP_PASSWORD
     - name: SMTP_TLS
       value: starttls
-    - name: TRUSTED_PLATFORM
-      value: CF-Connecting-IP
   emailNotifications:
-    oneTimeAccessAsAdmin: true
     verificationMode: optional
   userManagement:
     allowOwnAccountEdit: true
