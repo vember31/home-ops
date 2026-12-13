@@ -49,8 +49,10 @@ spec:
         containers:
           app:
             image:
-              repository: ghcr.io/wez/govee2mqtt
-              tag: "2026.03.25-ab9deb66@sha256:a9d9fe330574d16be5a68175f2572615f9e55385695ab40652cc388076a07643"
+              # Community fork of wez/govee2mqtt; includes MQTT reconnect and
+              # availability fixes missing from the last upstream release.
+              repository: ghcr.io/fleshinachair/govee2mqtt-revived
+              tag: "standalone-2026.12.13.2102@sha256:2371ced49608870e13d842757cd58a2bf598f1e0345386cbd87f90cad90e7213"
               pullPolicy: IfNotPresent
             env:
               TZ: ${TIMEZONE}
