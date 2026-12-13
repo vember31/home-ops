@@ -73,6 +73,19 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 256Mi
+    persistence:
+      # Persist the Govee login/device cache so a platform API outage at
+      # startup can fall back to the last known device list.
+      data:
+        enabled: true
+        suffix: data
+        type: persistentVolumeClaim
+        storageClass: longhorn
+        accessMode: ReadWriteOnce
+        size: 256Mi
+        retain: true
+        globalMounts:
+          - path: /data
     service:
       app:
         controller: govee2mqtt
