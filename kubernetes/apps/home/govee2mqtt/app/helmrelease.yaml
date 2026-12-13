@@ -46,6 +46,11 @@ spec:
             # source IP they see); lan-routed keeps 192.168.4.0/24 in the main table.
             k8s.v1.cni.cncf.io/networks: >-
               [{"name":"lan-routed","namespace":"networking","interface":"net1","ips":["192.168.2.8/24"],"mac":"02:96:57:5c:1a:08"}]
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            fsGroupChangePolicy: "OnRootMismatch"
         containers:
           app:
             image:
