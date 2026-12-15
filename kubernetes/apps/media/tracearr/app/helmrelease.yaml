@@ -74,7 +74,7 @@ spec:
           app:
             image:
               repository: ghcr.io/connorgallopo/tracearr
-              tag: 3.3.0@sha256:37ddcc5b27d7be361148f9968d67f032d09d98fab7f6553a723c9889f6c69194
+              tag: 3.3.2@sha256:24867d9309da7660e04c9beabbc19f740b3a85ca1b79cb6171b71b0b493cd976
               pullPolicy: IfNotPresent
 
             env:
