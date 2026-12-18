@@ -15,6 +15,7 @@ spec:
     - name: sonarr
     - name: radarr
     - name: prowlarr
+    - name: seerr
   path: ./kubernetes/apps/downloads/configarr/app
   prune: true
   sourceRef:
