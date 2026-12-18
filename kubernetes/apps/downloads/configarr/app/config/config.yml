@@ -6,6 +6,7 @@ whisparrEnabled: false
 readarrEnabled: false
 lidarrEnabled: false
 prowlarrEnabled: true
+seerrEnabled: true
 
 sonarr:
   sonarr:
@@ -442,3 +443,147 @@ prowlarr:
             on_health_restored: true
           fields:
             aPIKey: !env PROWLARR_NOTIFIARR_API_KEY
+
+# experimental support: check https://configarr.de/docs/configuration/experimental-support/#seerr-v3
+seerr:
+  main:
+    base_url: http://seerr.media.svc.cluster.local:5055
+    api_key: !env SEERR_API_KEY
+
+    # Main settings – Seerr API names; only listed keys are compared and written.
+    main_settings:
+      applicationTitle: Seerr
+      applicationUrl: https://requests.${SECRET_DOMAIN}
+      cacheImages: false
+      defaultPermissions: 32
+      defaultQuotas:
+        movie:
+          quotaLimit: 0
+          quotaDays: 7
+        tv:
+          quotaLimit: 0
+          quotaDays: 7
+      hideAvailable: false
+      hideBlocklisted: false
+      localLogin: false
+      mediaServerLogin: true
+      newPlexLogin: false
+      discoverRegion: ""
+      streamingRegion: "US"
+      originalLanguage: ""
+      blocklistedTags: ""
+      blocklistedTagsLimit: 50
+      partialRequestsEnabled: true
+      enableSpecialEpisodes: true
+      locale: en
+      youtubeUrl: ""
+
+    # Self-contained connections: profile/directory/tag names are resolved via Seerr's connection test.
+    radarr_servers:
+      data:
+        - name: Radarr
+          url: http://radarr.downloads.svc.cluster.local:7878
+          api_key: !env RADARR_API_KEY
+          active_profile: HD - 720p/1080p
+          active_directory: /media/movies
+          tags: []
+          is_4k: false
+          default: true
+          minimumAvailability: released
+          syncEnabled: true
+          preventSearch: true
+          tagRequests: true
+      delete_unmanaged:
+        enabled: true
+
+    sonarr_servers:
+      data:
+        - name: Sonarr
+          url: http://sonarr.downloads.svc.cluster.local:8989
+          api_key: !env SONARR_API_KEY
+          active_profile: HD-720p
+          active_directory: /media/tv
+          tags: []
+          anime_tags: []
+          is_4k: false
+          default: true
+          enableSeasonFolders: true
+          syncEnabled: true
+          preventSearch: true
+          tagRequests: true
+      delete_unmanaged:
+        enabled: true
+
+    notifications:
+      data:
+        - type: discord
+          enabled: true
+          embed_poster: true
+          events:
+            - issue_reopened
+          options:
+            botUsername: Seerr (Unused)
+            webhookUrl: !env SEERR_DISCORD_WEBHOOK_URL
+            webhookRoleId: ""
+            enableMentions: true
+            locale: en
+            useUserLocale: true
+        - type: webhook
+          enabled: true
+          embed_poster: true
+          events:
+            - media_pending
+            - media_approved
+            - media_available
+            - media_failed
+            - media_declined
+            - media_auto_approved
+            - issue_created
+            - issue_comment
+            - issue_resolved
+            - issue_reopened
+          options:
+            webhookUrl: !env NOTIFIARR_WEBHOOK_URL
+            jsonPayload: |
+              {
+                "notification_type": "{{notification_type}}",
+                "event": "{{event}}",
+                "subject": "{{subject}}",
+                "message": "{{message}}",
+                "image": "{{image}}",
+                "{{media}}": {
+                  "media_type": "{{media_type}}",
+                  "tmdbId": "{{media_tmdbid}}",
+                  "tvdbId": "{{media_tvdbid}}",
+                  "status": "{{media_status}}",
+                  "status4k": "{{media_status4k}}"
+                },
+                "{{request}}": {
+                  "request_id": "{{request_id}}",
+                  "requestedBy_email": "{{requestedBy_email}}",
+                  "requestedBy_username": "{{requestedBy_username}}",
+                  "requestedBy_avatar": "{{requestedBy_avatar}}",
+                  "requestedBy_settings_telegramChatId": "{{requestedBy_settings_telegramChatId}}"
+                },
+                "{{issue}}": {
+                  "issue_id": "{{issue_id}}",
+                  "issue_type": "{{issue_type}}",
+                  "issue_status": "{{issue_status}}",
+                  "reportedBy_email": "{{reportedBy_email}}",
+                  "reportedBy_username": "{{reportedBy_username}}",
+                  "reportedBy_avatar": "{{reportedBy_avatar}}",
+                  "reportedBy_settings_telegramChatId": "{{reportedBy_settings_telegramChatId}}"
+                },
+                "{{comment}}": {
+                  "comment_message": "{{comment_message}}",
+                  "commentedBy_email": "{{commentedBy_email}}",
+                  "commentedBy_username": "{{commentedBy_username}}",
+                  "commentedBy_avatar": "{{commentedBy_avatar}}",
+                  "commentedBy_settings_telegramChatId": "{{commentedBy_settings_telegramChatId}}"
+                },
+                "{{extra}}": []
+              }
+            supportVariables: false
+            customHeaders: []
+      delete_unmanaged:
+        enabled: false
