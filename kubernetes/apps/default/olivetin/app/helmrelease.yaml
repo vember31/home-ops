@@ -66,7 +66,7 @@ spec:
           app:
             image:
               repository: jamesread/olivetin
-              tag: 3000.24.1@sha256:7f691595bb181c23e78075f877f6e74d9433561aa93498ef6a4cf3a2f3d15fa7
+              tag: 3000.24.2@sha256:7b14e9591fb0d5bafb24aa850c256262208584d7228d40b3a3827ec78404314a
               pullPolicy: IfNotPresent
 
             env:
