@@ -55,7 +55,7 @@ spec:
           app:
             image:
               repository: ghcr.io/hotio/tautulli
-              tag: release-2.19.2@sha256:21a308c67e72f7d7c529d63322baed76661f0f57f19bec575aa6ec86e07001b0
+              tag: release-2.19.2@sha256:b10c4d5d03ff610bc0d9e69987e118e9d2c937b6c91502f9d07aff249ee2a991
               pullPolicy: IfNotPresent
 
             env:
