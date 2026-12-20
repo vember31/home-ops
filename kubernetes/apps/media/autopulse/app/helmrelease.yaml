@@ -63,7 +63,7 @@ spec:
           app:
             image:
               repository: docker.io/danonline/autopulse
-              tag: latest-postgres@sha256:e6cebdc7d8687089ef38125327bc359b55f34221259aad074698b7a08160cd58
+              tag: latest-postgres@sha256:1efbd2aa011824666b0ada293ea0929989dcbf8cf7eaedd985af2f38fc9864ac
               pullPolicy: IfNotPresent
 
             env:
