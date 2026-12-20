@@ -111,17 +111,48 @@ Blocky / AdGuard Home resolve all local (`*.local.${SECRET_DOMAIN}`) DNS entries
 ## 🔧 Hardware
 
 
-| Device                      | Count | OS Disk Size | Data Disk Size              | Ram  | Operating System | Purpose             |
-|-----------------------------|-------|--------------|-----------------------------|------|------------------|---------------------|
-| HP Workstation Z620         | 1     | 1TB SSD      | 1TB SSD                     | 96GB | Ubuntu           | Kubernetes Server   |
-| Lenovo Workstation          | 1     | 250GB SSD    | 8TB HDD                     | 8GB  | Ubuntu           | Kubernetes Server   |
-| Dell Optiplex Mini          | 1     | 1TB SSD      | 3x8TB  (mergerfs,snapraid)  | 32GB | Ubuntu           | Kubernetes Server   |
-| GMKTec Nuc @ i7-12650H      | 1     | 1TB SSD      | 1TB SSD                     | 24GB | Ubuntu           | Kubernetes Server   | 
-| Unifi UDM Pro SE            | 1     | -            | -                           | -    | -                | 2.5Gb PoE Router    |
-| Unifi U6 AP Pro             | 4     | -            | -                           | -    | -                | Access Points       |
-| Unifi Switch 24 Pro         | 1     | -            | -                           | -    | -                | 1Gb PoE Switch      |
-| Unifi NVR                   | 1     | -            | 8TB HDD                     | -    | -                | NVR                 |
-| Unifi G4 Bullet             | 6     | -            | -                           | -    | -                | Security            |
+| Device                   | Count | CPU                       | OS Disk Size | Data Disk Size                 | Ram  | Operating System         | Purpose                 |
+|--------------------------|-------|---------------------------|--------------|--------------------------------|------|--------------------------|-------------------------|
+| HP Workstation Z620      | 1     | 2x Xeon E5-2670 (16C/32T) | 1TB SSD      | -                              | 96GB | Proxmox VE 9 (Debian 13) | Kubernetes Server       |
+| Lenovo ThinkServer TS140 | 1     | Core i3-4170 (2C/4T)      | 250GB SSD    | 4TB HDD                        | 32GB | Proxmox VE 9 (Debian 13) | Kubernetes Server + OMV |
+| Dell OptiPlex 9020       | 1     | Core i7-4790 (4C/8T)      | 512GB SSD    | 3x8TB HDD (mergerfs, snapraid) | 32GB | Proxmox VE 9 (Debian 13) | Kubernetes Server + OMV |
+| GMKtec NucBox K3 Pro     | 1     | Core i7-12650H (10C/16T)  | 1TB NVMe     | -                              | 24GB | Proxmox VE 9 (Debian 13) | Kubernetes Server (GPU) |
+| Dell OptiPlex 5090       | 3     | Core i5-10600T (6C/12T)   | 256GB NVMe   | -                              | 16GB | Proxmox VE 9 (Debian 13) | Kubernetes Server       |
+| Unifi UDM Pro SE         | 1     | -                         | -            | -                              | -    | -                        | 2.5Gb PoE Router        |
+| Unifi U6 AP Pro          | 4     | -                         | -            | -                              | -    | -                        | Access Points           |
+| Unifi Switch 24 Pro      | 1     | -                         | -            | -                              | -    | -                        | 1Gb PoE Switch          |
+| Unifi NVR                | 1     | -                         | -            | 8TB HDD                        | -    | -                        | NVR                     |
+| Unifi G4 Bullet          | 5     | -                         | -            | -                              | -    | -                        | Security Camera         |
+| Unifi G4 Instant         | 1     | -                         | -            | -                              | -    | -                        | Security Camera         |
+| Unifi G4 Doorbell Pro    | 1     | -                         | -            | -                              | -    | -                        | Doorbell Camera         |
+| Unifi SuperLink Gateway  | 1     | -                         | -            | -                              | -    | -                        | LoRa Sensor Gateway     |
+| Unifi Smoke Alarm        | 4     | -                         | -            | -                              | -    | -                        | Smoke Detection         |
+
+### Home Automation
+
+| Device                               | Count | Protocol          | Purpose                                        |
+|--------------------------------------|-------|-------------------|------------------------------------------------|
+| Home Assistant Connect ZBT-2         | 1     | Zigbee / Thread   | Zigbee/Thread Coordinator (ZHA)                |
+| Home Assistant Connect ZWA-2         | 1     | Z-Wave            | Z-Wave Coordinator (Z-Wave JS)                 |
+| Konnected Alarm Panel Pro            | 1     | ESPHome           | Wired Alarm Panel                              |
+| Hue Bridge                           | 1     | Zigbee            | Hue Lighting Bridge                            |
+| Ecobee4 Smart Thermostat             | 1     | Wi-Fi             | Main Floor Thermostat                          |
+| Ecobee Room Sensor                   | 1     | Proprietary RF    | Bedroom Temp/Occupancy Sensor                  |
+| Google Nest Thermostat               | 1     | Wi-Fi             | Upstairs Thermostat                            |
+| Yale Assure 2 Lock                   | 1     | Z-Wave            | Front Door Lock                                |
+| Zooz ZEN04 Smart Plug                | 1     | Z-Wave            | Front Door Plug                                |
+| Zooz ZSE18 Motion Sensor             | 1     | Z-Wave            | Garage Motion Sensor                           |
+| Third Reality Temp & Humidity Sensor | 1     | Zigbee            | Family Room Sensor                             |
+| Third Reality Smart Plugs            | 2     | Zigbee            | Humidifier / Water Heater Pump                 |
+| Third Reality Door Sensors           | 3     | Zigbee            | Garage / Patio Door Sensors                    |
+| SONOFF S31 Smart Plugs               | 4     | Wi-Fi             | Outdoor Lighting / Water Heater Pump / Garland |
+| SONOFF ZBM5 Wall Switch              | 1     | Zigbee            | Garage Switch                                  |
+| TP-Link KS230 / HS220 Switches       | 2     | Wi-Fi             | Front Down Lights                              |
+| Govee H60A1 Lights                   | 2     | Wi-Fi / MQTT      | Pantry / Closet Lights                         |
+| Eufy Smart Locks                     | 2     | Wi-Fi / Bluetooth | Basement & Garage Doors                        |
+| Eufy Key Ring Tracker                | 1     | Bluetooth         | Key Tracker                                    |
+| Roborock Q7 Max                      | 1     | Wi-Fi             | Robot Vacuum + Dock                            |
+| iRobot Roomba                        | 1     | Wi-Fi             | Robot Vacuum                                   |
 
 
 
