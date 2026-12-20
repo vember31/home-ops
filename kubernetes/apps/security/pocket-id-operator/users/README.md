@@ -15,6 +15,18 @@ folder is intentionally not referenced by the cluster.
 
 ## Add a User
 
+The helper script prompts for the user's details, creates the user folder, adds the
+user to `users/kustomization.yaml` and any selected groups, and outputs the minified
+JSON for the GitLab CI/CD variable:
+
+```bash
+./scripts/add-pocket-id-user.py
+```
+
+Use `--dry-run` to preview the changes without writing files.
+
+To do it manually:
+
 1. Copy `template/` to a new lowercase initials folder.
 2. Replace `replace-me` with the user's initials in the copied YAML files.
 3. Replace `pocket_id_users_replace_me` with an external secret variable key for the user.
