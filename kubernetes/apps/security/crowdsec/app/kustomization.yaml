@@ -7,3 +7,17 @@ resources:
   - ./gatus.yaml
   - ./helmrelease.yaml
   - ./scrapeconfig.yaml
+configMapGenerator:
+  - name: crowdsec-lapi-profiles
+    files:
+      - profiles.yaml=./resources/profiles.yaml
+  - name: crowdsec-lapi-notification-http
+    files:
+      - http.yaml=./resources/notification-http.yaml
+  - name: crowdsec-edge-waf
+    files:
+      - edge-waf.yaml=./resources/edge-waf.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: enabled

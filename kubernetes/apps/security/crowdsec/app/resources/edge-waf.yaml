@@ -1,0 +1,59 @@
+name: local/edge-waf
+default_remediation: ban
+# Loaded from the rule file shipped with the crowdsecurity/crs-4.31
+# collection. The collection's own appsec-config is deliberately not
+# used: it calls SendAlert() on every match, which would turn a single
+# CRS hit into a ban and bypass the leaky-bucket scenario.
+outofband_rules:
+  - crowdsecurity/crs-4.31
+pre_eval:
+  # Country allowlist. Private/LAN and unknown-GeoIP sources resolve to
+  # "" and stay allowed so split-horizon clients are not locked out.
+  # DropRequest returns 403 and raises an alert, which the profile
+  # turns into a ban for the bouncer's stream cache.
+  - filter: IsInBand == true && IPToCountry(req.RemoteAddr) not in ["US", ""]
+    apply:
+      - 'DropRequest("edge:country")'
+  # Rate ceilings. Silo has app-level limits as well; these are the
+  # IP-level backstop, and they cover the opaque-token endpoints where
+  # a single hit is worth more than the request. Keys must be literal
+  # and unique per RateLimit() call.
+  - filter: IsInBand == true && req.Method == "POST" && req.URL.Path in ["/api/v2/auth/login", "/Users/AuthenticateByName"]
+    apply:
+      - RateLimit("silo-login", "5/m")
+  # Device-code, password-reset and Quick Connect flows. The polling
+  # endpoints (/api/v2/auth/device/poll, /QuickConnect/Connect) are
+  # excluded because clients poll them every few seconds.
+  - filter: >
+      IsInBand == true && req.Method == "POST" &&
+      ((req.URL.Path startsWith "/api/v2/auth/device/" && !(req.URL.Path endsWith "/poll")) ||
+       req.URL.Path startsWith "/api/v2/password-resets/" ||
+       req.URL.Path == "/QuickConnect/Initiate" ||
+       req.URL.Path == "/QuickConnect/Authorize")
+    apply:
+      - RateLimit("silo-auth-aux", "10/m")
+  # Invitation, autoscan, webhook-sync and plex-sync secrets live in
+  # the path, so repeated misses are enumeration.
+  - filter: >
+      IsInBand == true &&
+      (req.URL.Path startsWith "/api/v1/invitations/" ||
+       req.URL.Path startsWith "/api/v2/invitations/" ||
+       req.URL.Path contains "/webhooks/")
+    apply:
+      - RateLimit("silo-token-guess", "20/m")
+  # Username and server-fingerprint harvesting on the login screen.
+  - filter: IsInBand == true && req.URL.Path in ["/Users/Public", "/System/Info/Public"]
+    apply:
+      - RateLimit("silo-fingerprint", "30/m")
+  # Scanner paths and path traversal, dropped before the rule sets
+  # run. The hosts behind this config serve no PHP, dotfiles or
+  # database dumps, and no route takes a filesystem path, so there is
+  # nothing to exempt. Kept as a hook rather than an appsec-rules file
+  # because this CrowdSec version does not register local rule files.
+  - filter: >
+      IsInBand == true &&
+      (req.URL.Path matches `(?i)/(?:\.env|\.git/|\.svn/|\.aws/|wp-login\.php|xmlrpc\.php|phpmyadmin|actuator/|server-status|vendor/phpunit|id_rsa|\.DS_Store|backup\.sql|dump\.sql)` ||
+       req.URL.Path contains ".." ||
+       req.RequestURI matches `(?i)%2e%2e`)
+    apply:
+      - 'DropRequest("edge:scanner-or-traversal")'

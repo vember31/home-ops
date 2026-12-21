@@ -120,67 +120,8 @@ spec:
             - local/edge-waf
           labels:
             type: appsec
-      configs:
-        edge-waf.yaml: |
-          name: local/edge-waf
-          default_remediation: ban
-          # Loaded from the rule file shipped with the crowdsecurity/crs-4.31
-          # collection. The collection's own appsec-config is deliberately not
-          # used: it calls SendAlert() on every match, which would turn a single
-          # CRS hit into a ban and bypass the leaky-bucket scenario.
-          outofband_rules:
-            - crowdsecurity/crs-4.31
-          pre_eval:
-            # Country allowlist. Private/LAN and unknown-GeoIP sources resolve to
-            # "" and stay allowed so split-horizon clients are not locked out.
-            # DropRequest returns 403 and raises an alert, which the profile
-            # turns into a ban for the bouncer's stream cache.
-            - filter: IsInBand == true && IPToCountry(req.RemoteAddr) not in ["US", ""]
-              apply:
-                - 'DropRequest("edge:country")'
-            # Rate ceilings. Silo has app-level limits as well; these are the
-            # IP-level backstop, and they cover the opaque-token endpoints where
-            # a single hit is worth more than the request. Keys must be literal
-            # and unique per RateLimit() call.
-            - filter: IsInBand == true && req.Method == "POST" && req.URL.Path in ["/api/v2/auth/login", "/Users/AuthenticateByName"]
-              apply:
-                - RateLimit("silo-login", "5/m")
-            # Device-code, password-reset and Quick Connect flows. The polling
-            # endpoints (/api/v2/auth/device/poll, /QuickConnect/Connect) are
-            # excluded because clients poll them every few seconds.
-            - filter: >
-                IsInBand == true && req.Method == "POST" &&
-                ((req.URL.Path startsWith "/api/v2/auth/device/" && !(req.URL.Path endsWith "/poll")) ||
-                 req.URL.Path startsWith "/api/v2/password-resets/" ||
-                 req.URL.Path == "/QuickConnect/Initiate" ||
-                 req.URL.Path == "/QuickConnect/Authorize")
-              apply:
-                - RateLimit("silo-auth-aux", "10/m")
-            # Invitation, autoscan, webhook-sync and plex-sync secrets live in
-            # the path, so repeated misses are enumeration.
-            - filter: >
-                IsInBand == true &&
-                (req.URL.Path startsWith "/api/v1/invitations/" ||
-                 req.URL.Path startsWith "/api/v2/invitations/" ||
-                 req.URL.Path contains "/webhooks/")
-              apply:
-                - RateLimit("silo-token-guess", "20/m")
-            # Username and server-fingerprint harvesting on the login screen.
-            - filter: IsInBand == true && req.URL.Path in ["/Users/Public", "/System/Info/Public"]
-              apply:
-                - RateLimit("silo-fingerprint", "30/m")
-            # Scanner paths and path traversal, dropped before the rule sets
-            # run. The hosts behind this config serve no PHP, dotfiles or
-            # database dumps, and no route takes a filesystem path, so there is
-            # nothing to exempt. Kept as a hook rather than an appsec-rules file
-            # because this CrowdSec version does not register local rule files.
-            - filter: >
-                IsInBand == true &&
-                (req.URL.Path matches `(?i)/(?:\.env|\.git/|\.svn/|\.aws/|wp-login\.php|xmlrpc\.php|phpmyadmin|actuator/|server-status|vendor/phpunit|id_rsa|\.DS_Store|backup\.sql|dump\.sql)` ||
-                 req.URL.Path contains ".." ||
-                 req.RequestURI matches `(?i)%2e%2e`)
-              apply:
-                - 'DropRequest("edge:scanner-or-traversal")'
+      # local/edge-waf lives in ./resources/edge-waf.yaml (ConfigMap
+      # crowdsec-edge-waf, see kustomization.yaml and extraVolumeMounts below).
       env:
         - name: COLLECTIONS
           value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/crs-4.31"
@@ -194,9 +135,15 @@ spec:
       extraVolumes:
         - name: crowdsec-hub
           emptyDir: {}
+        - name: crowdsec-edge-waf
+          configMap:
+            name: crowdsec-edge-waf
       extraVolumeMounts:
         - name: crowdsec-hub
           mountPath: /etc/crowdsec/hub
+        - name: crowdsec-edge-waf
+          mountPath: /etc/crowdsec/appsec-configs/edge-waf.yaml
+          subPath: edge-waf.yaml
       # CRS roughly doubles the rule set the engine holds in memory; the chart
       # default of 250Mi is too tight for it.
       resources:
@@ -206,75 +153,27 @@ spec:
         limits:
           memory: 1Gi
 
-    # The HTTP notification plugin feeds locally-created decisions (with geo/AS
-    # enrichment) into VictoriaMetrics as the `cs_lapi_decision` metric, which
-    # powers the "Crowdsec Cyber Threat Insights" Grafana dashboard.
-    config:
-      profiles.yaml: |
-        # Household and VPN clients reach Traefik directly (Blocky resolves the
-        # public names to the LAN address), so a WAF false positive would ban
-        # them for 4h from every service behind the shared bouncer cache. Match
-        # them first, emit no decision and stop profile evaluation: offending
-        # requests are still rejected by AppSec, they just never become a
-        # standing ban. on_error defaults to break, hence the explicit continue.
-        # No Alert.Remediation condition: DropRequest() alerts leave it unset.
-        name: trusted_networks_no_ban
-        filters:
-          - Alert.GetScope() == "Ip" && (IpInRange(Alert.Source.IP, "${SECURE_CIDR}") || IpInRange(Alert.Source.IP, "${VPN_CIDR}"))
-        decisions: []
-        on_error: continue
-        on_success: break
-        ---
-        # DropRequest() from the AppSec hooks emits a WAF alert with the reason
-        # as its scenario and remediation unset, so the default profiles below
-        # never match it. Ban the two hook reasons explicitly; leaving
-        # "rate limit exceeded" out on purpose, that one only throttles.
-        name: waf_drop_remediation
-        filters:
-          - Alert.GetScope() == "Ip" && Alert.GetScenario() in ["edge:country", "edge:scanner-or-traversal"]
-        decisions:
-          - type: ban
-            duration: 4h
-        notifications:
-          - http_default
-        on_success: break
-        ---
-        name: default_ip_remediation
-        filters:
-          - Alert.Remediation == true && Alert.GetScope() == "Ip"
-        decisions:
-          - type: ban
-            duration: 4h
-        notifications:
-          - http_default
-        on_success: break
-        ---
-        name: default_range_remediation
-        filters:
-          - Alert.Remediation == true && Alert.GetScope() == "Range"
-        decisions:
-          - type: ban
-            duration: 4h
-        notifications:
-          - http_default
-        on_success: break
-      notifications:
-        http.yaml: |
-          type: http
-          name: http_default
-          log_level: info
-          format: >
-            {{- range $Alert := . -}}
-            {{- range .Decisions -}}
-            {"metric":{"__name__":"cs_lapi_decision","instance":"home-ops","country":"{{$Alert.Source.Cn}}","asname":"{{$Alert.Source.AsName}}","asnumber":"{{$Alert.Source.AsNumber}}","latitude":"{{$Alert.Source.Latitude}}","longitude":"{{$Alert.Source.Longitude}}","iprange":"{{$Alert.Source.Range}}","scenario":"{{.Scenario}}","type":"{{.Type}}","duration":"{{.Duration}}","scope":"{{.Scope}}","ip":"{{.Value}}"},"values":[1],"timestamps":[{{now|unixEpoch}}000]}
-            {{- end -}}
-            {{- end -}}
-          url: http://vmsingle-victoria-metrics-k8s-stack.monitoring.svc.cluster.local:8428/api/v1/import
-          method: POST
-          headers:
-            Content-Type: application/json
-
+    # profiles.yaml and notification-http.yaml (HTTP notification plugin) live in
+    # ./resources/ and are mounted into the LAPI pod from the ConfigMaps generated
+    # in kustomization.yaml (see lapi.extraVolumes/extraVolumeMounts). The HTTP
+    # notification plugin feeds locally-created decisions (with geo/AS enrichment)
+    # into VictoriaMetrics as the `cs_lapi_decision` metric, which powers the
+    # "Crowdsec Cyber Threat Insights" Grafana dashboard.
     lapi:
+      extraVolumes:
+        - name: crowdsec-lapi-profiles
+          configMap:
+            name: crowdsec-lapi-profiles
+        - name: crowdsec-lapi-notification-http
+          configMap:
+            name: crowdsec-lapi-notification-http
+      extraVolumeMounts:
+        - name: crowdsec-lapi-profiles
+          mountPath: /etc/crowdsec_data/profiles.yaml
+          subPath: profiles.yaml
+        - name: crowdsec-lapi-notification-http
+          mountPath: /etc/crowdsec_data/notifications/http.yaml
+          subPath: http.yaml
       env:
         - name: ENROLL_KEY
           valueFrom:

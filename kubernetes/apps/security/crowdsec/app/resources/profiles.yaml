@@ -1,0 +1,47 @@
+# Household and VPN clients reach Traefik directly (Blocky resolves the
+# public names to the LAN address), so a WAF false positive would ban
+# them for 4h from every service behind the shared bouncer cache. Match
+# them first, emit no decision and stop profile evaluation: offending
+# requests are still rejected by AppSec, they just never become a
+# standing ban. on_error defaults to break, hence the explicit continue.
+# No Alert.Remediation condition: DropRequest() alerts leave it unset.
+name: trusted_networks_no_ban
+filters:
+  - Alert.GetScope() == "Ip" && (IpInRange(Alert.Source.IP, "${SECURE_CIDR}") || IpInRange(Alert.Source.IP, "${VPN_CIDR}"))
+decisions: []
+on_error: continue
+on_success: break
+---
+# DropRequest() from the AppSec hooks emits a WAF alert with the reason
+# as its scenario and remediation unset, so the default profiles below
+# never match it. Ban the two hook reasons explicitly; leaving
+# "rate limit exceeded" out on purpose, that one only throttles.
+name: waf_drop_remediation
+filters:
+  - Alert.GetScope() == "Ip" && Alert.GetScenario() in ["edge:country", "edge:scanner-or-traversal"]
+decisions:
+  - type: ban
+    duration: 4h
+notifications:
+  - http_default
+on_success: break
+---
+name: default_ip_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Ip"
+decisions:
+  - type: ban
+    duration: 4h
+notifications:
+  - http_default
+on_success: break
+---
+name: default_range_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Range"
+decisions:
+  - type: ban
+    duration: 4h
+notifications:
+  - http_default
+on_success: break
