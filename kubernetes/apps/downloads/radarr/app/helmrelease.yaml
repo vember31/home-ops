@@ -177,7 +177,7 @@ spec:
         type: persistentVolumeClaim
         storageClass: longhorn
         accessMode: ReadWriteOnce
-        size: 2Gi
+        size: 5Gi
         retain: false
         globalMounts: []
 
