@@ -178,7 +178,7 @@ spec:
         storageClass: longhorn
         accessMode: ReadWriteOnce
         size: 5Gi
-        retain: false
+        retain: true
         globalMounts: []
 
       media:

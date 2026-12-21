@@ -169,7 +169,7 @@ spec:
         storageClass: longhorn
         accessMode: ReadWriteOnce
         size: 128Mi
-        retain: false
+        retain: true
         globalMounts:
           - path: /app/config
             readOnly: false
