@@ -184,6 +184,19 @@ spec:
       env:
         - name: COLLECTIONS
           value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/crs-4.31"
+      # docker_start.sh only runs `cscli hub update` when the hub index is on a
+      # volume; otherwise it keeps the hub snapshot baked into the image at
+      # build time and COLLECTIONS resolves against that index (v1.8.3 carries
+      # a 2026-12-08 snapshot, so the collection stays at 17.3 forever and any
+      # newer vpatch rule is missing until the image tag is bumped). A plain
+      # emptyDir at /etc/crowdsec/hub makes the script refresh the index and
+      # content on every start, before installing COLLECTIONS.
+      extraVolumes:
+        - name: crowdsec-hub
+          emptyDir: {}
+      extraVolumeMounts:
+        - name: crowdsec-hub
+          mountPath: /etc/crowdsec/hub
       # CRS roughly doubles the rule set the engine holds in memory; the chart
       # default of 250Mi is too tight for it.
       resources:
