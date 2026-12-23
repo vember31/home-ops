@@ -1,14 +1,13 @@
 ---
 commands:
   dry_run: False
-  cross_seed: False
   recheck: False
   cat_update: False
   tag_update: False
   rem_unregistered: True
   tag_tracker_error: False
   rem_orphaned: True
-  tag_nohardlinks: False
+  tag_nohardlinks: True
   share_limits: True
   skip_qb_version_check: False
   skip_cleanup: False
@@ -29,17 +28,23 @@ settings:
   share_limits_min_seeding_time_tag: MinSeedTimeNotReached
   share_limits_min_num_seeds_tag: MinSeedsNotMet
   share_limits_last_active_tag: LastActiveLimitNotReached
-  cross_seed_tag: cross-seed 
-  cat_filter_completed: True 
+  cat_filter_completed: True
   share_limits_filter_completed: True
   tag_nohardlinks_filter_completed: True
   cat_update_all: True
   disable_qbt_default_share_limits: True
+  rem_unregistered_ignore_list: []
+  rem_unregistered_grace_minutes: 10
+  rem_unregistered_max_torrents: 10
 
 directory:
   root_dir: "/media/downloads"
   recycle_bin: "/media/downloads/.RecycleBin"
 
+# NOTE: In qbit_manage, cat maps categories to qBittorrent save paths, not media
+# library paths. These values are the Sonarr/Radarr library roots and cat_update is
+# intentionally disabled (Configarr manages categories; qBittorrent saves everything
+# under /media/downloads). Do not enable cat_update without mapping actual save paths.
 cat:
   sonarr-complete: "/media/tv"
   radarr-complete: "/media/movies"
@@ -60,8 +65,20 @@ tracker:
     tag: other
 
 share_limits:
-  default:
+  noHL:
     priority: 1
+    include_all_tags:
+      - noHL
+    max_seeding_time: 1d
+    max_ratio: -1
+    limit_upload_speed: -1
+    cleanup: true
+    resume_torrent_after_change: true
+    add_group_to_tag: false
+    min_num_seeds: 0
+    share_limit_action: Default
+  default:
+    priority: 2
     # categories:
     #   - sonarr-complete
     #   - radarr-complete
@@ -74,13 +91,14 @@ share_limits:
     max_seeding_time: 60d
     # min_seeding_time: 30d
     max_ratio: -1
-    limit_upload_speed: 0
+    limit_upload_speed: -1
     enable_group_upload_speed: false
     cleanup: true
     resume_torrent_after_change: true
     add_group_to_tag: true
     min_num_seeds: 0
     custom_tag: qbm_sharelimits_default
+    share_limit_action: Default
 
 nohardlinks:
   sonarr-complete:
@@ -89,15 +107,16 @@ nohardlinks:
     ignore_root_dir: true
 
 orphaned:
-  empty_after_x_days: 0
+  empty_after_x_days: 7
+  min_file_age_minutes: 60
   exclude_patterns:
     - "**/.DS_Store"
     - "**/Thumbs.db"
     - "**/@eaDir"
-    - "/data/torrents/temp/**"
+    - "/media/downloads/incomplete/**"
     - "**/*.!qB"
     - "**/*_unpackerred"
-  max_orphaned_files_to_delete: 25
+  max_orphaned_files_to_delete: 50
 
 recyclebin:
   enabled: true
@@ -106,7 +125,7 @@ recyclebin:
   split_by_category: false
 
 notifiarr:
-  apikey: {{ .QBM_NOTIFIARR_APIKEY }}
+  apikey: "{{ .QBM_NOTIFIARR_APIKEY }}"
 
 
 webhooks:

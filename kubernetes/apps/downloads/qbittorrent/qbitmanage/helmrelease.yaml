@@ -53,9 +53,9 @@ spec:
           concurrencyPolicy: Forbid
           successfulJobsHistory: 1
           failedJobsHistory: 1
-          ttlSecondsAfterFinished: 60
-          backoffLimit: 0
-          activeDeadlineSeconds: 60
+          ttlSecondsAfterFinished: 3600
+          backoffLimit: 2
+          activeDeadlineSeconds: 900
 
         # Controller-specific overrides for `defaultPodOptions` keys
         pod:
@@ -65,15 +65,25 @@ spec:
             fsGroup: 1000
             fsGroupChangePolicy: "OnRootMismatch"
 
-        containers:
-          app:
-            image:
+        initContainers:
+          copy-config:
+            image: &image
               repository: ghcr.io/stuffanthings/qbit_manage
               tag: v5.0.0@sha256:42eb8c7071f753192c7fbc55e398228fc803a25ca70f810d3fae0db3e8896c51
+            command: ["/bin/sh", "-c", "cp /secret/config.yml /config/config.yml"]
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+
+        containers:
+          app:
+            image: *image
 
             env:
               TZ: ${TIMEZONE}
               QBT_RUN: true
+              QBT_LOG_FORMAT: json
 
             resources:
               requests:
@@ -86,26 +96,25 @@ spec:
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
 
-            lifecycle:
-              postStart:
-                exec:
-                  command: ["/bin/sh", "-c", "cp /secret/config.yml /config/config.yml"]
-
     persistence:
-      app:
+      config:
         type: emptyDir
-        medium: Memory
-        globalMounts:
-          - path: /app/config
-          - path: /config
+        advancedMounts:
+          ${APP}:
+            copy-config:
+              - path: /config
+            app:
+              - path: /config
 
       config-file:
         type: secret
         name: qbitmanage-secret
-        globalMounts:
-          - path: /secret/config.yml
-            subPath: config.yml
-            readOnly: true
+        advancedMounts:
+          ${APP}:
+            copy-config:
+              - path: /secret/config.yml
+                subPath: config.yml
+                readOnly: true
 
       media:
         enabled: true
