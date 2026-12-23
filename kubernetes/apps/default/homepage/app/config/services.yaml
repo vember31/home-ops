@@ -185,8 +185,8 @@
           type: bookorbit
           version: 2 # required for BookOrbit >= 3.13.0; must be numeric
           url: http://bookorbit.media.svc.cluster.local:3000
-          username: {{HOMEPAGE_VAR_BOOKORBIT_USERNAME}}
-          password: {{HOMEPAGE_VAR_BOOKORBIT_PASSWORD}}
+          username: "{{HOMEPAGE_VAR_BOOKORBIT_USERNAME}}"
+          password: "{{HOMEPAGE_VAR_BOOKORBIT_PASSWORD}}"
 
 - Storage:
     - MinIO:
