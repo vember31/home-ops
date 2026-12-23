@@ -173,6 +173,20 @@
             - field: "0.mediaCount"
               label: Episodes Pending
               format: number
+    - BookOrbit:
+        href: https://books.${SECRET_DOMAIN}/
+        icon: https://raw.githubusercontent.com/bookorbit/bookorbit/cbcdf019ad3ef73cda73ab5f4d773a9be912c7b0/client/public/pwa-icon-source.svg
+        description: Book Management
+        weight: 0
+        namespace: media
+        app: bookorbit
+        podSelector: app.kubernetes.io/name=bookorbit
+        widget:
+          type: bookorbit
+          version: 2 # required for BookOrbit >= 3.13.0; must be numeric
+          url: http://bookorbit.media.svc.cluster.local:3000
+          username: {{HOMEPAGE_VAR_BOOKORBIT_USERNAME}}
+          password: {{HOMEPAGE_VAR_BOOKORBIT_PASSWORD}}
 
 - Storage:
     - MinIO:

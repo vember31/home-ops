@@ -155,16 +155,6 @@ spec:
           external-dns.kubernetes.io/target: "ipv4.${SECRET_DOMAIN}"
           traefik.ingress.kubernetes.io/router.priority: "100"
           traefik.ingress.kubernetes.io/router.middlewares: networking-external-with-errors@kubernetescrd
-          gethomepage.dev/enabled: "true"
-          gethomepage.dev/description: Book Management
-          gethomepage.dev/group: Media
-          gethomepage.dev/icon: https://raw.githubusercontent.com/bookorbit/bookorbit/cbcdf019ad3ef73cda73ab5f4d773a9be912c7b0/client/public/pwa-icon-source.svg
-          gethomepage.dev/name: BookOrbit
-          gethomepage.dev/pod-selector: app.kubernetes.io/name=bookorbit
-          gethomepage.dev/widget.type: bookorbit
-          gethomepage.dev/widget.url: http://bookorbit.media.svc.cluster.local:3000
-          gethomepage.dev/widget.username: "{{ `{{HOMEPAGE_VAR_BOOKORBIT_USERNAME}}` }}"
-          gethomepage.dev/widget.password: "{{ `{{HOMEPAGE_VAR_BOOKORBIT_PASSWORD}}` }}"
 
         hosts:
           - host: &host ${GATUS_SUBDOMAIN}.${SECRET_DOMAIN}
