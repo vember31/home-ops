@@ -8,6 +8,9 @@
  * The changelog is rendered by GitHub to HTML (see fetch-open-prs.sh), so the
  * styles below cover the common markdown elements GitHub emits.
  *
+ * On small screens the cards switch to tighter spacing and compact,
+ * touch-friendly buttons so each PR stays usable without fighting the page.
+ *
  * Theme CSS is injected inside @layer theme, so !important is used where it
  * needs to beat the component's own (scoped) rules.
  */
@@ -31,21 +34,27 @@ fieldset.pr-cards > .display {
 fieldset.pr-cards > .display .pr-meta {
   width: 100%;
   margin-bottom: 0.5em;
-  color: var(--text-secondary, #666);
+  color: var(--muted-text-color, #666);
   font-size: 0.85em;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 fieldset.pr-cards > .display .pr-meta a {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 /* Rendered PR body. Keep it scrollable so long changelogs do not push the
- * merge button off the card. */
+ * merge button off the card, but cap it to the viewport height too so the
+ * button stays reachable on shorter screens. */
 fieldset.pr-cards > .display .pr-changelog {
   width: 100%;
-  max-height: 28em;
+  max-height: min(28em, 45vh);
   overflow: auto;
   overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   text-align: left;
 }
 
@@ -119,14 +128,15 @@ fieldset.pr-cards > .display .pr-changelog samp {
 fieldset.pr-cards > .display .pr-changelog code {
   padding: 0.1em 0.3em;
   border-radius: 0.3em;
-  background: var(--bg-hover, #f0f0f0);
+  background: var(--hover-background-color, #f0f0f0);
 }
 
 fieldset.pr-cards > .display .pr-changelog pre {
   padding: 0.75em;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: 0.4em;
-  background: var(--bg-hover, #f5f5f5);
+  background: var(--standout-bg-color, #f5f5f5);
 }
 
 fieldset.pr-cards > .display .pr-changelog pre code {
@@ -173,7 +183,7 @@ fieldset.pr-cards > .display .pr-changelog td {
 }
 
 fieldset.pr-cards > .display .pr-changelog thead th {
-  background: var(--bg-hover, #f5f5f5);
+  background: var(--standout-bg-color, #f5f5f5);
 }
 
 fieldset.pr-cards > .display .pr-changelog details {
@@ -202,7 +212,81 @@ fieldset.pr-cards > .action-button {
 
 /* Top actions fieldset: comfortable button width, centered. */
 fieldset.pr-actions {
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)) !important;
   max-width: 44em;
   margin: 0 auto;
+}
+
+@media (max-width: 600px) {
+  /* Use more of the narrow screen for cards instead of nested padding. */
+  section.transparent:has(> .dashboard-row > fieldset.pr-cards) {
+    padding-left: max(0.5em, env(safe-area-inset-left)) !important;
+    padding-right: max(0.5em, env(safe-area-inset-right)) !important;
+    padding-bottom: 0.5em !important;
+  }
+
+  /* Tighten the per-PR heading and let long titles wrap instead of pushing
+   * the card sideways. */
+  .dashboard-row:has(> fieldset.pr-cards) > h2 {
+    padding: 0.6em 0.25em 0.4em !important;
+    font-size: 1.1rem !important;
+    line-height: 1.3 !important;
+    overflow-wrap: anywhere;
+  }
+
+  fieldset.pr-cards {
+    gap: 0.5em !important;
+  }
+
+  fieldset.pr-cards > .display {
+    padding: 0.75em !important;
+    font-size: 0.95rem !important;
+    line-height: 1.5 !important;
+  }
+
+  fieldset.pr-cards > .display .pr-meta {
+    margin-bottom: 0.4em;
+    font-size: 0.9em;
+  }
+
+  fieldset.pr-cards > .display .pr-meta a {
+    display: inline-block;
+    margin: -0.25em 0;
+    padding: 0.25em 0.6em;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 999px;
+    text-decoration: none;
+  }
+
+  fieldset.pr-actions {
+    gap: 0.5em !important;
+  }
+
+  /* Compact horizontal buttons are easier to tap and save vertical space on
+   * phones (the stacked 3em icons otherwise dominate the card). */
+  fieldset.pr-cards > .action-button {
+    max-width: none;
+  }
+
+  fieldset.pr-cards > .action-button button,
+  fieldset.pr-actions > .action-button button {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.5em;
+    min-height: 2.75rem;
+    padding: 0.65em 0.9em !important;
+    font-size: 0.95em !important;
+  }
+
+  fieldset.pr-cards > .action-button button .icon,
+  fieldset.pr-actions > .action-button button .icon {
+    flex-grow: 0 !important;
+    font-size: 1.6em !important;
+  }
+
+  fieldset.pr-cards > .action-button button .title,
+  fieldset.pr-actions > .action-button button .title {
+    padding: 0 !important;
+  }
 }

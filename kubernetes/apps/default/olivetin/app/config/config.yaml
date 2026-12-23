@@ -12,6 +12,13 @@ logLevel: "INFO"
 # Custom theme (see theme.css in this directory) - widens the PR dashboard cards.
 themeName: home-ops
 
+# Display components render their title as HTML. Since OliveTin 3000.24.2 entity
+# values are HTML-escaped by default, which turns the GitHub-rendered PR
+# changelog into visible tags. fetch-open-prs.sh HTML-escapes the non-HTML
+# fields (url/meta) before writing the entity file and changelog comes from
+# GitHub's sanitised bodyHTML, so allow HTML through for the PR dashboard.
+insecureAllowHtml: true
+
 # Actions (buttons) to show up on the WebUI:
 actions:
 

@@ -116,8 +116,12 @@ if [[ "${total}" -ge 100 ]]; then
 fi
 
 # Changelog bodies are HTML rendered by GitHub (and sanitised by GitHub), which
-# the dashboard inserts into a display component. Written as one JSON object per
-# line (the NDJSON format OliveTin reads from .json entity files).
+# the dashboard inserts into a display component. The dashboard config sets
+# insecureAllowHtml because OliveTin otherwise escapes entity values in display
+# components; escape the values that land in HTML attributes/text here instead
+# (url and meta), so only GitHub's sanitised changelog is treated as HTML.
+# Written as one JSON object per line (the NDJSON format OliveTin reads from
+# .json entity files).
 mkdir -p "$(dirname "${ENTITY_FILE}")"
 tmp="$(mktemp)"
 trap 'rm -f "${tmp}"' EXIT
@@ -187,15 +191,15 @@ jq -c --argjson max "${MAX_CHANGELOG_CHARS}" '
       number: (.number | tostring),
       title: (.title // ""),
       author: $author,
-      url: (.url // ""),
+      url: ((.url // "") | @html),
       branch: (.headRefName // ""),
       labels: ([.labels.nodes[]?.name] | join(", ")),
       updated: ((.updatedAt // "")[0:10]),
       card_title: ("#" + (.number | tostring) + " " + (.title // "")),
-      meta: (" · @" + $author + " · updated " + ((.updatedAt // "")[0:10])
+      meta: ((" · @" + $author + " · updated " + ((.updatedAt // "")[0:10])
              + (if ([.labels.nodes[]?.name] | length) > 0
                 then " · " + ([.labels.nodes[]?.name] | join(", "))
-                else "" end)),
+                else "" end)) | @html),
       action_label: ("Merge PR #" + (.number | tostring)),
       action_shell: ("/scripts/merge-open-prs.sh --mode merge --pr " + (.number | tostring) + " --delete-branches"),
       changelog: ((.bodyHTML // "") | clean_body | truncate_html($max))
