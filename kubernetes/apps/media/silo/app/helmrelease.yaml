@@ -95,7 +95,7 @@ spec:
           app:
             image:
               repository: ghcr.io/silo-server/silo-server
-              tag: latest@sha256:dbdfe35a467e92efd7c3838ba0a484fc5cb2e800908a1cdb1ab5d6526982c1c7
+              tag: latest@sha256:6484a37fbc1dc549c143f36f0684538a346fcbf73ffdd3d75f00218b9da56c23
               pullPolicy: IfNotPresent
             command:
               - silo
@@ -190,7 +190,7 @@ spec:
           app:
             image:
               repository: ghcr.io/silo-server/silo-server
-              tag: latest@sha256:dbdfe35a467e92efd7c3838ba0a484fc5cb2e800908a1cdb1ab5d6526982c1c7
+              tag: latest@sha256:6484a37fbc1dc549c143f36f0684538a346fcbf73ffdd3d75f00218b9da56c23
               pullPolicy: IfNotPresent
             command:
               - silo
