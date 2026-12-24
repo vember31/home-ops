@@ -7,7 +7,7 @@ commands:
   rem_unregistered: True
   tag_tracker_error: False
   rem_orphaned: True
-  tag_nohardlinks: True
+  tag_nohardlinks: False
   share_limits: True
   skip_qb_version_check: False
   skip_cleanup: False
@@ -65,20 +65,8 @@ tracker:
     tag: other
 
 share_limits:
-  noHL:
-    priority: 1
-    include_all_tags:
-      - noHL
-    max_seeding_time: 1d
-    max_ratio: -1
-    limit_upload_speed: -1
-    cleanup: true
-    resume_torrent_after_change: true
-    add_group_to_tag: false
-    min_num_seeds: 0
-    share_limit_action: Default
   default:
-    priority: 2
+    priority: 1
     # categories:
     #   - sonarr-complete
     #   - radarr-complete
@@ -100,6 +88,11 @@ share_limits:
     custom_tag: qbm_sharelimits_default
     share_limit_action: Default
 
+# Disabled (tag_nohardlinks: False): media libraries on /media2 are a separate NFS
+# export, so Sonarr/Radarr copy instead of hardlinking there. qbit_manage flags
+# those torrents as noHL (e.g. cross-seeded items whose only other link is inside
+# /media/downloads/cross-seed), which made the noHL share-limit group delete them.
+# Re-enable only if library files are hardlinked from /media/downloads.
 nohardlinks:
   sonarr-complete:
     ignore_root_dir: true
