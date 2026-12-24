@@ -61,7 +61,7 @@ spec:
           app:
             image:
               repository: ghcr.io/raydak-labs/configarr
-              tag: 1.43.1@sha256:748646823aa279fc2f8575917675670c96f896eb300569e7796471ad32856c48
+              tag: 1.44.1@sha256:9f4a388db32a904df74cff95d455cc993e848a748923c841797bbcc542d3b227
               pullPolicy: IfNotPresent
 
             env:
