@@ -65,6 +65,15 @@ spec:
               # rclone and Python caches write below HOME; /tmp is writable while
               # the container root filesystem stays read-only.
               HOME: /tmp
+              # Pin plexapi headers to CrossWatch's stable client ID. The pod's
+              # eth0 MAC is all zeros, so uuid.getnode() is random per process;
+              # with 0.17.1's process-per-sync this registers a new Plex device
+              # and triggers a new-device notification on every hourly sync.
+              PLEXAPI_HEADER_IDENTIFIER: crosswatch-f9a459b51c6f4444
+              PLEXAPI_HEADER_DEVICE_NAME: CrossWatch
+              PLEXAPI_HEADER_PRODUCT: CrossWatch
+              PLEXAPI_HEADER_PLATFORM: CrossWatch
+              PLEXAPI_HEADER_DEVICE: CrossWatch
 
             resources:
               requests:
