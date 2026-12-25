@@ -50,8 +50,7 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         replicas: 2
-        strategy:
-          type: RollingUpdate
+        strategy: RollingUpdate
         pod:
           securityContext: &podSecurityContext
             runAsNonRoot: true
