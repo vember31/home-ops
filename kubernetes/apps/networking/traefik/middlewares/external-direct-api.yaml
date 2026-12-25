@@ -1,0 +1,14 @@
+---
+# Same as external-direct-with-errors but without the HTML error-pages
+# middleware. JSON APIs (the Dispatch TV BFF) must keep their own error
+# response bodies so clients can read error.code/error.message; the BFF
+# returns JSON for every error itself. CrowdSec bouncer + AppSec still apply.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: external-direct-api
+  namespace: networking
+spec:
+  chain:
+    middlewares:
+    - name: crowdsec-bouncer

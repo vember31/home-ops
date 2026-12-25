@@ -165,7 +165,7 @@ spec:
           cert-manager.io/cluster-issuer: letsencrypt-production
           external-dns.kubernetes.io/target: "ipv4.${SECRET_DOMAIN}"
           external-dns.kubernetes.io/cloudflare-proxied: "false"
-          traefik.ingress.kubernetes.io/router.middlewares: networking-external-direct-with-errors@kubernetescrd
+          traefik.ingress.kubernetes.io/router.middlewares: networking-external-direct-api@kubernetescrd
           gethomepage.dev/enabled: "true"
           gethomepage.dev/description: Live TV & DVR
           gethomepage.dev/group: Media
