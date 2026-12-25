@@ -3,7 +3,7 @@
 Backend-for-frontend for the Android TV app in [vember31/dispatcharr-tv](https://github.com/vember31/dispatcharr-tv).
 
 - **Image:** `ghcr.io/vember31/tv-bff` (CI publishes on pushes to `main` and `v*` tags)
-- **Public URL:** `https://tv.${SECRET_DOMAIN}` (DNS-only Cloudflare record, `external-direct-with-errors`; Blocky resolves it to Traefik on the LAN/VPN)
+- **Public URL:** `https://tv.${SECRET_DOMAIN}` (DNS-only Cloudflare record, `external-direct-api`; Blocky resolves it to Traefik on the LAN/VPN)
 - **Internal service:** `tv.media.svc.cluster.local:8080` (API), `:9090` (Prometheus metrics)
 - **DB:** `tv` database + role on `postgres-18-rw`, created by the `postgres-init` container
 - **Cache:** Dragonfly DB 5 (`redis://dragonfly.database.svc.cluster.local:6379/5`)
