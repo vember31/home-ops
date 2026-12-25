@@ -10,5 +10,6 @@ spec:
   users:
     userRefs:
       - name: dm
+      - name: kbh
       - name: kw
       - name: mfm

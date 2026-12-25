@@ -6,5 +6,6 @@ resources:
   - ./as
   - ./dm
   - ./emm
+  - ./kbh
   - ./kw
   - ./mfm
