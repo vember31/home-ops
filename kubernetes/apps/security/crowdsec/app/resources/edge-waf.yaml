@@ -7,6 +7,18 @@ default_remediation: ban
 outofband_rules:
   - crowdsecurity/crs-4.31
 pre_eval:
+  # Native Silo clients (e.g. the Android app) don't send a Referer header,
+  # and the playback route-events JSON body carries a sessionId field. CRS
+  # 943120 (SessionID parameter with no Referer) flags those requests as a
+  # critical session-fixation hit, and the out-of-band leaky bucket turns
+  # repeated playback calls into a 4h ban. Exclude only that rule on that
+  # endpoint; all other CRS checks still apply.
+  - filter: >
+      IsOutBand == true &&
+      req.Host == "silo.${SECRET_DOMAIN}" &&
+      req.URL.Path == "/api/v2/playback/route-events"
+    apply:
+      - RemoveOutBandRuleByID(943120)
   # Country allowlist. Private/LAN and unknown-GeoIP sources resolve to
   # "" and stay allowed so split-horizon clients are not locked out.
   # DropRequest returns 403 and raises an alert, which the profile

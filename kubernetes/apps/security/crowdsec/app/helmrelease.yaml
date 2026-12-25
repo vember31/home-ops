@@ -108,6 +108,11 @@ spec:
     # service served straight from Traefik with no proxy in front.
     appsec:
       enabled: true
+      # Reloader restarts AppSec when the mounted crowdsec-edge-waf ConfigMap
+      # changes (extraVolumeMounts below is a subPath mount, so the file only
+      # refreshes on pod restart).
+      deployAnnotations:
+        reloader.stakater.com/auto: "true"
       acquisitions:
         - source: appsec
           listen_addr: "0.0.0.0:7422"
