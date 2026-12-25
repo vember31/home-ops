@@ -377,7 +377,70 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="Run git add on the created and updated manifest files.",
     )
+    parser.add_argument(
+        "--no-push",
+        action="store_true",
+        help="Skip the post-run prompt to commit, push, and reconcile.",
+    )
     return parser.parse_args(argv)
+
+
+def git_commit_and_push(paths: list[Path], initials: str) -> bool:
+    relative_paths = [str(path.relative_to(REPO_ROOT)) for path in paths]
+    try:
+        subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "add", "--", *relative_paths],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(REPO_ROOT),
+                "commit",
+                "-m",
+                f"feat(pocket-id): add {initials} user",
+                "--",
+                *relative_paths,
+            ],
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        print(f"Warning: git commit failed: {exc}", file=sys.stderr)
+        return False
+
+    try:
+        subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "push"],
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        print(f"Warning: git push failed: {exc}", file=sys.stderr)
+        return False
+
+    print("Committed and pushed manifest changes.")
+    return True
+
+
+def reconcile_pocket_id() -> bool:
+    for name in ("pocket-id-users", "pocket-id-groups"):
+        command = [
+            "flux",
+            "reconcile",
+            "kustomization",
+            name,
+            "-n",
+            "flux-system",
+        ]
+        if name == "pocket-id-users":
+            command.append("--with-source")
+        print(f"Reconciling {name}...")
+        try:
+            subprocess.run(command, check=True)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            print(f"Warning: reconcile of {name} failed: {exc}", file=sys.stderr)
+            return False
+    return True
 
 
 def main(argv: list[str]) -> int:
@@ -519,18 +582,46 @@ def main(argv: list[str]) -> int:
             else:
                 print("Staged manifest changes with git add.")
 
-    print(
-        f"""
-Next steps:
-  1. Add the GitLab CI/CD variable above, then commit and push the manifests.
-  2. Once Flux reconciles (pocket-id-users, then pocket-id-groups), fetch the
+        pushed = False
+        reconciled = False
+        if not args.no_push and prompt_bool(
+            "\nHave you added the GitLab CI/CD variable? "
+            "Commit, push, and reconcile?",
+            default=False,
+        ):
+            manifest_paths = [*created_files, *updated_files]
+            pushed = git_commit_and_push(manifest_paths, initials)
+            if pushed:
+                reconciled = reconcile_pocket_id()
+
+        if pushed and reconciled:
+            next_steps = f"""Next steps:
+  Pocket ID users/groups reconciled. Fetch the one-time login URL:
+       kubectl -n security get pocketiduser {initials} \\
+         -o jsonpath='{{.status.oneTimeLoginURL}}{{"\\n"}}'
+     The status URL expires in 15 minutes; the Pocket ID admin UI can issue
+     longer-lived login codes.
+"""
+        else:
+            reason = (
+                "  1. Add the GitLab CI/CD variable above, then commit and push"
+                " the manifests.\n"
+                "  2. Once Flux reconciles (pocket-id-users, then"
+                " pocket-id-groups), fetch the"
+                if not pushed
+                else "  1. Reconcile the Flux kustomizations (pocket-id-users,"
+                " then pocket-id-groups), then fetch the"
+            )
+            next_steps = f"""Next steps:
+{reason}
      one-time login URL:
        kubectl -n security get pocketiduser {initials} \\
          -o jsonpath='{{.status.oneTimeLoginURL}}{{"\\n"}}'
      The status URL expires in 15 minutes; the Pocket ID admin UI can issue
      longer-lived login codes.
 """
-    )
+        print("\n" + next_steps)
+
     return 0
 
 
