@@ -1,0 +1,34 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app tv
+  namespace: flux-system
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: dispatcharr
+    - name: cloudnative-pg-cluster
+    - name: dragonfly-cluster
+    - name: external-secrets-stores
+    - name: pocket-id-operator
+    - name: pocket-id-groups
+  path: ./kubernetes/apps/media/tv/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  wait: true
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  postBuild:
+    substitute:
+      APP: *app
+      GATUS_SUBDOMAIN: tv
+      GATUS_PATH: /healthz
+      GATUS_DNS_RESOLVER: tcp://${BLOCKY_IP}:53

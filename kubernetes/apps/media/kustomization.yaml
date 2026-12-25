@@ -26,4 +26,5 @@ resources:
   # The config PVC is retained (retain: true), so history survives a re-enable.
   # - ./tautulli/ks.yaml
   - ./tracearr/ks.yaml
+  - ./tv/ks.yaml
   - ./vaultrequestrr/ks.yaml

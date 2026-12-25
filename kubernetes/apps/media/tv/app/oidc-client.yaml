@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/aclerici38/pocket-id-operator/v1.0.1/dist/schemas/pocketidoidcclient_v1alpha1.json
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: tv-android
+  namespace: media
+spec:
+  name: TV
+  notes: Android TV app (dispatcharr-tv)
+  instanceSelector:
+    matchLabels:
+      app.kubernetes.io/name: pocket-id
+  # Public native client using RFC 8628 device authorization; no callback URLs
+  # or client secret are needed. Only tv-users may approve a sign-in.
+  isPublic: true
+  deviceCodeEnabled: true
+  skipConsent: false
+  accessTokenDurationMinutes: 60
+  refreshTokenDurationMinutes: 43200
+  allowedUserGroups:
+    - name: tv-users
+      namespace: security

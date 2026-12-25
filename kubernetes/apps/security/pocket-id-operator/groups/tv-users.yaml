@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/aclerici38/pocket-id-operator/v1.0.1/dist/schemas/pocketidusergroup_v1alpha1.json
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDUserGroup
+metadata:
+  name: tv-users
+  namespace: security
+spec:
+  friendlyName: TV Users
+  users:
+    userRefs:
+      - name: as
+      - name: dm
+      - name: emm
+      - name: mfm
+      - name: sfm

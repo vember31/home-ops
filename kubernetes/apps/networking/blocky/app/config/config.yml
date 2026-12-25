@@ -120,6 +120,9 @@ customDNS:
     # should resolve it locally so streaming and Gatus checks stay on the LAN.
     silo.${SECRET_DOMAIN}: ${TRAEFIK_IP}
     silo-jf.${SECRET_DOMAIN}: ${TRAEFIK_IP}
+    # Dispatch TV BFF is public (DNS-only) but every internal client should
+    # resolve it to Traefik so TV traffic stays on the LAN.
+    tv.${SECRET_DOMAIN}: ${TRAEFIK_IP}
   # Split horizon: only the private LAN and VPN get the internal Traefik IP
   # for these public hostnames. IoT, Guest and every other client fall through
   # to the upstream resolvers and must reach the services over the internet.

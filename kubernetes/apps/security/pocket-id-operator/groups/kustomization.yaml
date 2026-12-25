@@ -12,3 +12,4 @@ resources:
   - ./radarr-users.yaml
   - ./silo-users.yaml
   - ./sonarr-users.yaml
+  - ./tv-users.yaml
