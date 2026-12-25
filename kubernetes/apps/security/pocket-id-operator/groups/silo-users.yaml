@@ -13,3 +13,4 @@ spec:
       - name: dm
       - name: emm
       - name: mfm
+      - name: sfm
