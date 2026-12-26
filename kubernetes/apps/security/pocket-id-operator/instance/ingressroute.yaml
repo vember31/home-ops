@@ -21,7 +21,7 @@ spec:
     - kind: Rule
       match: Host(`${GATUS_SUBDOMAIN}.${SECRET_DOMAIN}`)
       middlewares:
-        - name: external-with-errors
+        - name: external-api
           namespace: networking
       services:
         - name: pocket-id

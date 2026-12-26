@@ -6,6 +6,7 @@ resources:
   - ./cloudflare-ips.yaml
   - ./crowdsec-bouncer.yaml
   - ./error-pages-middleware.yaml
+  - ./external-api.yaml
   - ./external-direct-api.yaml
   - ./external-direct-with-errors.yaml
   - ./external-with-errors.yaml

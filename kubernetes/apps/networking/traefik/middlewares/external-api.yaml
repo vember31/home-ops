@@ -1,0 +1,16 @@
+---
+# Same as external-with-errors but without the HTML error-pages middleware.
+# Use this for public OAuth/OIDC endpoints (Pocket ID) whose JSON error bodies
+# are part of the protocol: RFC 8628 device-flow polling expects
+# 400 {"error":"authorization_pending"} / "slow_down" and clients cannot parse
+# the HTML error page as an OAuth error. CrowdSec + Cloudflare allowlist apply.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: external-api
+  namespace: networking
+spec:
+  chain:
+    middlewares:
+    - name: crowdsec-bouncer
+    - name: cloudflare-ips
