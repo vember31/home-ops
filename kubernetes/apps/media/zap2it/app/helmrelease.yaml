@@ -60,6 +60,7 @@ spec:
             image:
               repository: ghcr.io/jef/zap2xml
               tag: nightly@sha256:b221224971da6a9b386ecad774ed3799d127c31552546e8b5351c6005f08cb8d
+            command: ["node", "dist/index.js"]
             env:
               TIMESPAN: 72 #3 days
               COUNTRY: USA
