@@ -81,7 +81,7 @@ spec:
           app:
             image:
               repository: ghcr.io/vember31/tv-bff
-              tag: 0.3.0@sha256:33ade7d49e95ab387cc9c026d9f60e97271735c3b7d717c448117d83d282759a
+              tag: 0.4.0@sha256:f4a62b02bbed17451fd4ca2318e8ddfcb0867070c0ac80d82988caa1b0ddd792
               pullPolicy: IfNotPresent
 
             env:
