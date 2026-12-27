@@ -94,12 +94,103 @@ spec:
             runAsGroup: 1000
             runAsNonRoot: true
 
+      web:
+        type: deployment
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          nginx:
+            image:
+              repository: nginxinc/nginx-unprivileged
+              tag: 1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+              pullPolicy: IfNotPresent
+            resources:
+              requests:
+                cpu: 10m
+              limits:
+                memory: 64Mi
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 8080
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 8080
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 8080
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 101
+            fsGroup: 101
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
+
+    service:
+      web:
+        controller: web
+        forceRename: ${APP}
+        ports:
+          http:
+            port: 8080
+
     persistence:
       recordings:
         enabled: true
         type: persistentVolumeClaim
         existingClaim: nfs-omv-media-recordings
-        globalMounts:
-          - path: /recordings/
+        advancedMounts:
+          zap2it:
+            app:
+              - path: /recordings/
+          web:
+            nginx:
+              - path: /recordings
+                readOnly: true
+      web-config:
+        enabled: true
+        type: configMap
+        name: zap2it-web-config
+        defaultMode: 0444
+        advancedMounts:
+          web:
+            nginx:
+              - path: /etc/nginx/conf.d/default.conf
+                subPath: default.conf
+                readOnly: true
+      web-cache:
+        enabled: true
+        type: emptyDir
+        advancedMounts:
+          web:
+            nginx:
+              - path: /var/cache/nginx
+      web-tmp:
+        enabled: true
+        type: emptyDir
+        advancedMounts:
+          web:
+            nginx:
+              - path: /tmp
 
       
