@@ -74,6 +74,9 @@ spec:
               REDIS_PORT: 6379
               REDIS_DB: 4
               DISPATCHARR_LOG_LEVEL: info
+              # Celery runs in the same pod as web; the upstream compose default
+              # hostname "web" does not resolve in Kubernetes, which breaks DVR.
+              DISPATCHARR_INTERNAL_TS_BASE_URL: http://127.0.0.1:9191
             envFrom: *envFrom
 
             resources:
