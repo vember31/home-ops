@@ -59,7 +59,7 @@ spec:
           app:
             image:
               repository: ghcr.io/jef/zap2xml
-              tag: v2.2.0@sha256:a864938260fc1c667b2f093f667456959c4654ff9bcf4ea336c00243c07c28b2
+              tag: nightly@sha256:b221224971da6a9b386ecad774ed3799d127c31552546e8b5351c6005f08cb8d
             env:
               TIMESPAN: 72 #3 days
               COUNTRY: USA
@@ -96,9 +96,8 @@ spec:
     persistence:
       recordings:
         enabled: true
-        type: nfs
-        server: ${OMV_IP}
-        path: /export/recordings/
+        type: persistentVolumeClaim
+        existingClaim: nfs-omv-media-recordings
         globalMounts:
           - path: /recordings/
 

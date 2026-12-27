@@ -28,3 +28,4 @@ resources:
   - ./tracearr/ks.yaml
   - ./tv/ks.yaml
   - ./vaultrequestrr/ks.yaml
+  - ./zap2it/ks.yaml
