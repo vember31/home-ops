@@ -104,7 +104,23 @@ spec:
               DJANGO_SETTINGS_MODULE: dispatcharr.settings
               PYTHONUNBUFFERED: 1
             envFrom: *envFrom
-            command: ["/app/docker/entrypoint.celery.sh"]
+            # Celery otherwise runs as root and NFS root_squash writes files as
+            # nobody, which the uid-1000 web container cannot delete. Drop to
+            # the same uid as web after handing over the shared Django secret.
+            command: ["/bin/bash", "-c"]
+            args:
+              - |
+                set -e
+                for _ in $(seq 1 120); do
+                  [ -s /data/jwt ] && break
+                  sleep 1
+                done
+                chown 1000:1000 /data/jwt
+                chmod 600 /data/jwt
+                chown -R 1000:1000 /data/logs 2>/dev/null || true
+                exec setpriv --reuid=1000 --regid=1000 --init-groups \
+                  env HOME=/home/ubuntu USER=ubuntu LOGNAME=ubuntu \
+                  /app/docker/entrypoint.celery.sh
 
             resources:
               requests:
