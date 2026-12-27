@@ -125,8 +125,11 @@ spec:
             resources:
               requests:
                 cpu: 10m
+                memory: 512Mi
               limits:
-                memory: 1Gi
+                # comskip needs well over 1GiB on hour-long HD recordings;
+                # 1GiB caused OOMKills right at comskip start.
+                memory: 4Gi
             
     service:
       web:
