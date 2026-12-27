@@ -166,3 +166,14 @@ spec:
               - path: /data/recordings
             celery:
               - path: /data/recordings
+      epgs:
+        type: persistentVolumeClaim
+        existingClaim: nfs-omv-media-recordings
+        advancedMounts:
+          dispatcharr:
+            web:
+              - path: /data/epgs
+                readOnly: true
+            celery:
+              - path: /data/epgs
+                readOnly: true
