@@ -106,7 +106,7 @@ sonarr:
           events:
             on_grab: true
             on_import_complete: true
-            on_episode_file_delete_for_upgrade: true
+            on_episode_file_delete_for_upgrade: false
             on_manual_interaction_required: true
           fields:
             apiKey: !env SONARR_NOTIFIARR_API_KEY
