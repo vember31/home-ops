@@ -105,7 +105,9 @@ sonarr:
           type: Notifiarr
           events:
             on_grab: true
-            on_import_complete: true
+            on_download: true
+            on_upgrade: false
+            on_import_complete: false
             on_episode_file_delete_for_upgrade: false
             on_manual_interaction_required: true
           fields:
