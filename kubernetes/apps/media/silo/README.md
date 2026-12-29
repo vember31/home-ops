@@ -211,8 +211,9 @@ S3 or a shared RWX volume first.
 ## Updates
 
 Update the transcode node before the server when a Silo release says the node
-protocol changed. Both workloads currently use the same `latest` image pinned by
-digest (`sha256:749014b…`).
+protocol changed. Both workloads use the same versioned SemVer release pinned by
+digest (`0.24.0`), so Renovate opens a PR for each new release instead of
+tracking every dev build.
 
 Before updating, take a CNPG backup and remember that database migrations cannot
 be rolled back by reverting the image.
