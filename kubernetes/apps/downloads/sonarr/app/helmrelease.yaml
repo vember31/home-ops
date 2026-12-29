@@ -93,6 +93,7 @@ spec:
                     name: sonarr-secret
                     key: SONARR_OIDC_USER
               SONARR__AUTH__OIDCSCOPES: openid profile email
+              SONARR__AUTH__OIDCPROVIDERNAME: Pocket ID
               SONARR__LOG__DBENABLED: "False"
               SONARR__SERVER__ALLOWEDHOSTS: ${APP}.local.${SECRET_DOMAIN},${APP}.downloads.svc.cluster.local
               SONARR__SERVER__PORT: &port 8989

@@ -69,6 +69,8 @@ spec:
   emailNotifications:
     verificationMode: optional
   userManagement:
+    # Don't pre-mark new user emails as verified; let users verify them.
+    emailsVerified: false
     allowOwnAccountEdit: true
     allowUserSignups: disabled
   ui:

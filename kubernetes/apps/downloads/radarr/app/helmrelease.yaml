@@ -94,6 +94,7 @@ spec:
                     name: radarr-secret
                     key: RADARR_OIDC_USER
               RADARR__AUTH__OIDCSCOPES: openid profile email
+              RADARR__AUTH__OIDCPROVIDERNAME: Pocket ID
               RADARR__SERVER__ALLOWEDHOSTS: ${APP}.local.${SECRET_DOMAIN},${APP}.downloads.svc.cluster.local
               RADARR__SERVER__PORT: &port 7878
               RADARR__SERVER__TRUSTEDNETWORKS: "10.42.0.0/16"

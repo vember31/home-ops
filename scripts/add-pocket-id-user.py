@@ -28,7 +28,7 @@ GROUPS_DIR = POCKET_ID_DIR / "groups"
 
 SCHEMA_USER = (
     "https://raw.githubusercontent.com/aclerici38/pocket-id-operator/"
-    "v1.0.1/dist/schemas/pocketiduser_v1alpha1.json"
+    "v1.3.0/dist/schemas/pocketiduser_v1alpha1.json"
 )
 SCHEMA_EXTERNALSECRET = (
     "https://k8s-schemas.home-operations.com/"
@@ -309,6 +309,8 @@ spec:
     name: pocket-id-{initials}-user-info
   admin: {admin_value}
   locale: {locale}
+  # Leave emailVerified unset so Pocket ID manages email verification.
+  loginCodeOnCreate: false
 """
 
 
@@ -594,31 +596,36 @@ def main(argv: list[str]) -> int:
             if pushed:
                 reconciled = reconcile_pocket_id()
 
+        login_code_help = f"""     New users start with an unverified email and no login code. To issue a
+     login code on demand:
+       kubectl -n security annotate pocketiduser {initials} \\
+         pocketid.internal/generate-login-code=true --overwrite
+     Then read the login URL (valid for 60 minutes):
+       kubectl -n security get secret {initials}-login-code \\
+         -o jsonpath='{{.data.url}}' | base64 -d; echo
+     Use the .data.code key instead if you only need the code. The Secret is
+     deleted automatically when the code expires."""
+
         if pushed and reconciled:
             next_steps = f"""Next steps:
-  Pocket ID users/groups reconciled. Fetch the one-time login URL:
-       kubectl -n security get pocketiduser {initials} \\
-         -o jsonpath='{{.status.oneTimeLoginURL}}{{"\\n"}}'
-     The status URL expires in 15 minutes; the Pocket ID admin UI can issue
-     longer-lived login codes.
+  Pocket ID users/groups reconciled.
+{login_code_help}
 """
         else:
-            reason = (
-                "  1. Add the GitLab CI/CD variable above, then commit and push"
-                " the manifests.\n"
-                "  2. Once Flux reconciles (pocket-id-users, then"
-                " pocket-id-groups), fetch the"
-                if not pushed
-                else "  1. Reconcile the Flux kustomizations (pocket-id-users,"
-                " then pocket-id-groups), then fetch the"
-            )
+            if not pushed:
+                reason = (
+                    "  1. Add the GitLab CI/CD variable above, then commit and"
+                    " push the manifests.\n"
+                    "  2. Once Flux reconciles (pocket-id-users, then"
+                    " pocket-id-groups):\n"
+                )
+            else:
+                reason = (
+                    "  1. Reconcile the Flux kustomizations (pocket-id-users,"
+                    " then pocket-id-groups):\n"
+                )
             next_steps = f"""Next steps:
-{reason}
-     one-time login URL:
-       kubectl -n security get pocketiduser {initials} \\
-         -o jsonpath='{{.status.oneTimeLoginURL}}{{"\\n"}}'
-     The status URL expires in 15 minutes; the Pocket ID admin UI can issue
-     longer-lived login codes.
+{reason}{login_code_help}
 """
         print("\n" + next_steps)
 

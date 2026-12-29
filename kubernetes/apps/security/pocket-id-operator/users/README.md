@@ -48,41 +48,49 @@ strict about spaces or special characters.
 {"USERNAME":"<initials>","FIRST_NAME":"<first-name>","LAST_NAME":"<last-name>","EMAIL":"<email-address>","DISPLAY_NAME":"<display-name>"}
 ```
 
-## First Login Codes
+## Login Codes
 
-When the operator creates a new `PocketIDUser`, Pocket ID generates a one-time
-login token for the user's first login. The operator writes it to the resource
-status:
+The user template and helper script set `loginCodeOnCreate: false`, so creating a
+`PocketIDUser` does not generate a login code. The operator only creates a code when
+asked.
 
-```bash
-kubectl -n security get pocketiduser <initials> \
-  -o jsonpath='{.status.oneTimeLoginURL}{"\n"}'
-```
-
-The token TTL is currently hardcoded by the operator to 15 minutes and is not
-configurable through the chart values or the `PocketIDUser` spec. After expiry,
-the operator clears `status.oneTimeLoginToken` and `status.oneTimeLoginURL`, but
-the user remains in Pocket ID.
-
-The Pocket ID admin GUI is the better path when issuing a code intentionally.
-Users created declaratively still appear as normal users in Pocket ID, and the
-admin user list can generate a fresh login code with longer validity options
-such as 1 hour, 12 hours, 1 day, 1 week, or 1 month. GUI-generated codes are
-created directly by Pocket ID and will not appear in the `PocketIDUser` status.
-
-To generate a new first-login code, clear the login status fields and let the
-operator reconcile:
+To generate (or replace) a login code for an existing user, set the annotation with
+`kubectl`:
 
 ```bash
-kubectl -n security patch pocketiduser <initials> \
-  --subresource=status \
-  --type=merge \
-  -p '{"status":{"oneTimeLoginToken":"","oneTimeLoginURL":"","oneTimeLoginExpiresAt":""}}'
+kubectl -n security annotate pocketiduser <initials> \
+  pocketid.internal/generate-login-code=true --overwrite
 ```
 
-Then read the new URL:
+Do not put this annotation in a manifest: the operator removes it after generating
+the code, and a GitOps controller would re-add it on every reconcile and generate a
+new code each time.
+
+Read the code or login URL from the `<initials>-login-code` Secret:
 
 ```bash
-kubectl -n security get pocketiduser <initials> \
-  -o jsonpath='{.status.oneTimeLoginURL}{"\n"}'
+kubectl -n security get secret <initials>-login-code \
+  -o jsonpath='{.data.url}' | base64 -d; echo
 ```
+
+The Secret has two keys: `code` (the login code) and `url` (a link that signs the
+user in with it; omitted when the instance has no `spec.appUrl`). The code is valid
+for 60 minutes. When it expires, the operator deletes the Secret and clears
+`status.loginCode`; `status.loginCode.secretName` and `expiresAt` show the pending
+code. If a code cannot be generated, the user reports `Ready=False` with reason
+`LoginCodeError`.
+
+`loginCodeOnCreate: true` only applies when the operator creates the user in
+Pocket ID; adopted users do not get a code on creation. Use the annotation for
+either case.
+
+The Pocket ID admin UI can also generate login codes directly. GUI-generated codes
+are created by Pocket ID and do not appear in the `PocketIDUser` status or Secret.
+
+## Email Verification
+
+New users start with an unverified email. `emailVerified` is intentionally left
+unset on the user resources so Pocket ID manages verification; the instance sets
+`userManagement.emailsVerified: false`. Users verify their email through Pocket
+ID's normal email verification flow. Only set `spec.emailVerified` on a
+`PocketIDUser` when you intentionally want the operator to force that value.

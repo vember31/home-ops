@@ -16,6 +16,7 @@ spec:
   logoutCallbackUrls:
     - https://${GATUS_SUBDOMAIN:-${APP}}.local.${SECRET_DOMAIN}/signout-callback-oidc
     - https://${GATUS_SUBDOMAIN:-${APP}}.local.${SECRET_DOMAIN}/loggedout
+  backchannelLogoutUrl: https://${GATUS_SUBDOMAIN:-${APP}}.local.${SECRET_DOMAIN}/logout/backchannel
   launchUrl: https://${GATUS_SUBDOMAIN:-${APP}}.local.${SECRET_DOMAIN}
   # Radarr's ASP.NET OIDC handler uses the authorization-code flow without PKCE
   pkceEnabled: false
