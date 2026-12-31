@@ -1,3 +1,10 @@
+media_servers:
+  Silo:
+    type: silo
+    url: http://silo-app.media.svc.cluster.local:8080
+    token: <<SILO_TOKEN>>
+    profile_name: duke
+
 libraries:
   Movies:
     collection_files:
@@ -5,6 +12,19 @@ libraries:
       - default: imdb
       - default: franchise
   TV Shows:
+    collection_files:
+      - default: basic
+      - default: franchise
+  Movies-Silo:
+    server: Silo
+    library_name: Movies
+    collection_files:
+      - default: basic
+      - default: imdb
+      - default: franchise
+  TV Shows-Silo:
+    server: Silo
+    library_name: TV Shows
     collection_files:
       - default: basic
       - default: franchise
