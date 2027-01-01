@@ -2,19 +2,25 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "packageRules": [
     {
-      "description": ["Auto-merge certain container digest updates"],
-      "matchDatasources": ["docker"],
+      "description": ["Auto-merge all digest and pinDigest updates"],
       "automerge": true,
       "automergeType": "pr",
-      "matchUpdateTypes": ["digest"],
-      "matchPackageNames": ["/hotio/","/bazarr/","/sonarr/","/radarr/","/qbittorrent/","/prowlarr/","/autopulse/","/maintainerr/","ghcr.io/silo-server/silo-server"],
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "prPriority": -1,
+      "addLabels": ["🤖 renovate/automerge"]
+    },
+    {
+      "description": ["Auto-merge all patch updates"],
+      "automerge": true,
+      "automergeType": "pr",
+      "matchUpdateTypes": ["patch"],
       "prPriority": -1,
       "addLabels": ["🤖 renovate/automerge"]
     },
     {
       "description": ["Auto-merge kube-prometheus-stack Helm chart updates"],
       "matchPackageNames": ["/kube-prometheus-stack/"],
-      "matchUpdateTypes": ["patch", "minor","major","digest"], 
+      "matchUpdateTypes": ["minor", "major"],
       "automerge": true,
       "automergeType": "pr",
       "addLabels": ["🤖 renovate/automerge"]
