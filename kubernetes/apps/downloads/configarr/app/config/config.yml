@@ -14,14 +14,19 @@ sonarr:
     api_key: !env SONARR_API_KEY
 
     # Media Naming Configuration
+    # Put the TMDb ID in the series folder to match Radarr and Plex's
+    # post-TVDB ID convention. Silo reads {tmdb-...} for deterministic
+    # matching (fixes missing_folder_ids). TRaSH has no Sonarr plex-tmdb key
+    # yet, so set the raw format through media_naming_api.
     media_naming:
-      series: default
       season: default
       episodes:
         rename: true
         standard: default
         daily: default
         anime: default
+    media_naming_api:
+      seriesFolderFormat: "{Series CleanTitleWithoutYear} {(Series Year)} {tmdb-{TmdbId}}"
 
     # Root Folder Setup
     root_folders:
@@ -149,11 +154,13 @@ radarr:
     api_key: !env RADARR_API_KEY
 
     # Media Naming Configuration
+    # Put the TMDb ID in both the folder and file names. Plex hides the ID tag
+    # from display, and Silo reads it directly for deterministic matching.
     media_naming:
-      folder: default
+      folder: plex-tmdb
       movie:
         rename: true
-        standard: standard
+        standard: plex-tmdb
 
     # Root Folder Setup
     root_folders:
