@@ -59,7 +59,7 @@ Templates live in `kubernetes/templates/yaml-templates/` — use them as startin
 
 - **Schema comments**: Every YAML file starts with `# yaml-language-server: $schema=...` for IDE validation.
 - **Variable substitution**: Flux `postBuild.substitute` injects `${VARIABLE}` from `cluster-settings` ConfigMap and `cluster-secrets` Secret. Per-app vars like `${APP}` and `${GATUS_SUBDOMAIN}` are set in `ks.yaml`.
-- **Secrets**: Never committed to git. Stored in GitLab CI/CD variables, fetched by External-Secrets operator via `gitlab-secret-store`.
+- **Secrets**: Never committed to git. Stored in GitLab CI/CD variables, fetched by External-Secrets operator via `gitlab-secret-store`. The agent can create/update variables via the GitLab API — see "Managing GitLab CI/CD variables (secrets)" under Common Tasks.
 - **Config reload**: Apps using ConfigMaps have `reloader.stakater.com/auto: "true"` annotation for automatic restarts on config changes.
 - **Ingress**: Uses Traefik with annotations for cert-manager (`letsencrypt-production`), external-dns (`traefik.local.${SECRET_DOMAIN}`), and Traefik middlewares.
 - **RBAC**: Most apps have a ServiceAccount with minimal Role for ConfigMap access.
@@ -173,6 +173,43 @@ kubernetes/apps/<namespace>/<app-name>/app/helmrelease.yaml
 
 ### Finding what secrets an app uses
 Check `kubernetes/apps/<namespace>/<app-name>/app/externalsecret.yaml` — the `remoteRef.key` values are GitLab CI/CD variable names.
+
+### Managing GitLab CI/CD variables (secrets)
+
+The agent can create/update/delete project CI/CD variables directly through the GitLab REST API v4 — no browser needed.
+
+- **GitLab**: `https://gitlab.com`, project **`52307911`** (parsed from `projectID` in `kubernetes/apps/kube-system/external-secrets/stores/gitlab-cluster-secret-store.yaml`).
+- **Auth**: the same PAT external-secrets uses lives in the Kubernetes secret `kube-system/gitlab-secret` key `token`. It has `read_user` + `api` scope, so it can write variables. Read it on demand — never commit, log, or echo it (or variable values):
+
+```bash
+TOKEN=$(kubectl get secret gitlab-secret -n kube-system -o jsonpath='{.data.token}' | base64 -d)
+PROJECT=52307911
+BASE="https://gitlab.com/api/v4/projects/$PROJECT/variables"
+
+# list variable names only
+curl -sS -H "PRIVATE-TOKEN: $TOKEN" "$BASE?per_page=100" | jq -r '.[].key'
+
+# create (POST) or update (PUT) — JSON body avoids quoting issues with multiline/quoted values
+jq -n --arg key "my_new_key" --arg value "$SECRET_VALUE" \
+  '{key: $key, value: $value, variable_type: "env_var", protected: false, masked: false, raw: true, environment_scope: "*"}' \
+  | curl -sS -X POST -H "PRIVATE-TOKEN: $TOKEN" -H "Content-Type: application/json" -d @- "$BASE"
+
+jq -n --arg value "$NEW_VALUE" '{value: $value}' \
+  | curl -sS -X PUT -H "PRIVATE-TOKEN: $TOKEN" -H "Content-Type: application/json" -d @- "$BASE/my_new_key"
+
+# delete
+curl -sS -X DELETE -H "PRIVATE-TOKEN: $TOKEN" "$BASE/my_new_key"
+```
+
+Rules / gotchas:
+- **Variable keys cannot contain `-`** — use underscores (e.g. `pocket_id_users_dm`, `cluster_secrets`). ExternalSecrets reference them via `remoteRef.key`.
+- Keep `environment_scope: "*"` (All environments), `raw: true` ("Expand variable reference" off), `masked: false` (GitLab rejects JSON punctuation), `protected: false` unless a workflow needs it.
+- Values consumed by `dataFrom.extract` must be valid JSON — minify with `jq -c` (single line).
+- ExternalSecrets re-pull on their `refreshInterval` (often `1h`). Force immediately after changing a variable:
+  `kubectl annotate externalsecret <name> -n <ns> force-sync=$(date +%s) --overwrite`
+  New ExternalSecrets created by Flux pick up the variable on first sync.
+- The project currently has ~74 variables; list with `?per_page=100` (paginate with `&page=N` if it grows past 100).
+- `scripts/add-pocket-id-user.py` uses this API to push `pocket_id_users_<initials>` automatically (skip with `--skip-gitlab`). Reuse its helper functions (`resolve_gitlab_project_id`, `resolve_gitlab_token`, `upsert_gitlab_variable`) if scripting another secret.
 
 ### Checking Flux variable substitution
 Global vars: `kubernetes/flux/vars/cluster-settings.yaml`  

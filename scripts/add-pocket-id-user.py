@@ -3,18 +3,23 @@
 
 Prompts for the user's details, creates the PocketIDUser + ExternalSecret
 manifests, updates the users kustomization and selected PocketIDUserGroup
-resources, and emits the minified JSON for the GitLab CI/CD variable.
+resources, and pushes the minified JSON to the project's GitLab CI/CD
+variables via the GitLab REST API (using the same PAT as external-secrets).
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,6 +30,18 @@ POCKET_ID_DIR = (
 )
 USERS_DIR = POCKET_ID_DIR / "users"
 GROUPS_DIR = POCKET_ID_DIR / "groups"
+GITLAB_STORE_PATH = (
+    REPO_ROOT
+    / "kubernetes"
+    / "apps"
+    / "kube-system"
+    / "external-secrets"
+    / "stores"
+    / "gitlab-cluster-secret-store.yaml"
+)
+GITLAB_PROJECT_ID_RE = re.compile(
+    r'^\s*projectID:\s*"?(\d+)"?\s*$', re.MULTILINE
+)
 
 SCHEMA_USER = (
     "https://raw.githubusercontent.com/aclerici38/pocket-id-operator/"
@@ -37,6 +54,7 @@ SCHEMA_EXTERNALSECRET = (
 SCHEMA_KUSTOMIZATION = "https://json.schemastore.org/kustomization"
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 INITIALS_RE = re.compile(r"^[a-z][a-z0-9]*$")
+GITLAB_URL = os.environ.get("GITLAB_URL", "https://gitlab.com").rstrip("/")
 
 
 @dataclass
@@ -45,6 +63,10 @@ class Group:
     friendly_name: str
     path: Path
     members: list[str]
+
+
+class GitlabError(Exception):
+    """Raised when the GitLab API cannot be used for a variable change."""
 
 
 def ask(label: str) -> str:
@@ -384,6 +406,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="Skip the post-run prompt to commit, push, and reconcile.",
     )
+    parser.add_argument(
+        "--skip-gitlab",
+        action="store_true",
+        help=(
+            "Do not push the variable to GitLab via the API "
+            "(print manual instructions instead)."
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -443,6 +473,165 @@ def reconcile_pocket_id() -> bool:
             print(f"Warning: reconcile of {name} failed: {exc}", file=sys.stderr)
             return False
     return True
+
+
+def resolve_gitlab_project_id() -> str:
+    override = os.environ.get("GITLAB_PROJECT_ID")
+    if override:
+        return override.strip()
+    if not GITLAB_STORE_PATH.is_file():
+        raise GitlabError(
+            f"ClusterSecretStore manifest not found: {GITLAB_STORE_PATH}"
+        )
+    match = GITLAB_PROJECT_ID_RE.search(
+        GITLAB_STORE_PATH.read_text(encoding="utf-8")
+    )
+    if not match:
+        raise GitlabError(f"Could not find projectID in {GITLAB_STORE_PATH}")
+    return match.group(1)
+
+
+def resolve_gitlab_token() -> str:
+    override = os.environ.get("GITLAB_TOKEN")
+    if override:
+        return override.strip()
+    try:
+        result = subprocess.run(
+            [
+                "kubectl",
+                "get",
+                "secret",
+                "gitlab-secret",
+                "-n",
+                "kube-system",
+                "-o",
+                "jsonpath={.data.token}",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except FileNotFoundError as exc:
+        raise GitlabError(
+            "kubectl not found and GITLAB_TOKEN is not set"
+        ) from exc
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr.strip() or f"exit code {exc.returncode}"
+        raise GitlabError(
+            f"could not read secret kube-system/gitlab-secret: {detail}"
+        ) from exc
+    encoded = result.stdout.strip()
+    if not encoded:
+        raise GitlabError("secret kube-system/gitlab-secret has no token key")
+    try:
+        token = base64.b64decode(encoded).decode("utf-8").strip()
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise GitlabError(
+            "token in kube-system/gitlab-secret is not valid base64"
+        ) from exc
+    if not token:
+        raise GitlabError("token in kube-system/gitlab-secret is empty")
+    return token
+
+
+def gitlab_api_request(
+    method: str,
+    path: str,
+    token: str,
+    payload: dict | None = None,
+) -> tuple[int, dict | list | None]:
+    url = f"{GITLAB_URL}/api/v4{path}"
+    headers = {
+        "PRIVATE-TOKEN": token,
+        "Accept": "application/json",
+    }
+    data: bytes | None = None
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(
+        url, data=data, headers=headers, method=method
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            body = response.read().decode("utf-8")
+            return response.status, json.loads(body) if body else None
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        parsed: dict | list | None = None
+        try:
+            parsed = json.loads(body) if body else None
+        except ValueError:
+            parsed = None
+        return exc.code, parsed
+    except (urllib.error.URLError, TimeoutError) as exc:
+        reason = getattr(exc, "reason", exc)
+        raise GitlabError(f"GitLab request failed: {reason}") from exc
+
+
+def gitlab_error_message(status: int, parsed: dict | list | None) -> str:
+    detail = ""
+    if isinstance(parsed, dict):
+        message = parsed.get("message") or parsed.get("error")
+        if isinstance(message, dict):
+            detail = "; ".join(
+                f"{key}: {', '.join(map(str, value))}"
+                if isinstance(value, list)
+                else f"{key}: {value}"
+                for key, value in message.items()
+            )
+        elif message:
+            detail = str(message)
+    return f"HTTP {status}" + (f" ({detail})" if detail else "")
+
+
+def upsert_gitlab_variable(
+    key: str,
+    value: str,
+    description: str,
+    token: str,
+    project_id: str,
+) -> str:
+    """Create/update a project CI/CD variable; returns created/updated/unchanged."""
+    encoded_key = urllib.parse.quote(key, safe="")
+    base_path = f"/projects/{project_id}/variables"
+
+    status, existing = gitlab_api_request(
+        "GET", f"{base_path}/{encoded_key}", token
+    )
+    if status == 200:
+        if isinstance(existing, dict) and existing.get("value") == value:
+            return "unchanged"
+        method = "PUT"
+        path = f"{base_path}/{encoded_key}"
+    elif status == 404:
+        method = "POST"
+        path = base_path
+    else:
+        raise GitlabError(
+            f"could not look up variable {key}: "
+            f"{gitlab_error_message(status, existing)}"
+        )
+
+    payload = {
+        "value": value,
+        "variable_type": "env_var",
+        "protected": False,
+        "masked": False,
+        "raw": True,
+        "environment_scope": "*",
+        "description": description,
+    }
+    if method == "POST":
+        payload["key"] = key
+
+    status, result = gitlab_api_request(method, path, token, payload)
+    if status not in (200, 201):
+        raise GitlabError(
+            f"could not save variable {key}: "
+            f"{gitlab_error_message(status, result)}"
+        )
+    return "created" if method == "POST" else "updated"
 
 
 def main(argv: list[str]) -> int:
@@ -565,6 +754,10 @@ def main(argv: list[str]) -> int:
 
     if args.dry_run:
         print(f"\nDry run: would write JSON to {json_path}")
+        if not args.skip_gitlab:
+            print(
+                f"Dry run: would push GitLab CI/CD variable {variable_key}."
+            )
         print("No files were changed.")
     else:
         print(f"\nJSON saved to: {json_path}")
@@ -584,17 +777,72 @@ def main(argv: list[str]) -> int:
             else:
                 print("Staged manifest changes with git add.")
 
+        gitlab_pushed = False
+        if not args.skip_gitlab:
+            try:
+                project_id = resolve_gitlab_project_id()
+            except GitlabError as exc:
+                print(
+                    f"Warning: GitLab project lookup failed: {exc}",
+                    file=sys.stderr,
+                )
+                project_id = None
+            if project_id and prompt_bool(
+                f"\nPush CI/CD variable '{variable_key}' to GitLab "
+                f"project {project_id}?",
+                default=True,
+            ):
+                try:
+                    token = resolve_gitlab_token()
+                    action = upsert_gitlab_variable(
+                        key=variable_key,
+                        value=json_value,
+                        description=(
+                            f"Pocket ID user {initials} ({display_name}) — "
+                            "managed by add-pocket-id-user.py"
+                        ),
+                        token=token,
+                        project_id=project_id,
+                    )
+                except GitlabError as exc:
+                    print(
+                        f"Warning: GitLab variable push failed: {exc}",
+                        file=sys.stderr,
+                    )
+                    print(
+                        "Add the variable manually using the details above.",
+                        file=sys.stderr,
+                    )
+                else:
+                    gitlab_pushed = True
+                    if action == "unchanged":
+                        print(
+                            f"GitLab CI/CD variable {variable_key} already "
+                            f"matches (project {project_id})."
+                        )
+                    else:
+                        verb = "Created" if action == "created" else "Updated"
+                        print(
+                            f"{verb} GitLab CI/CD variable {variable_key} "
+                            f"(project {project_id}, All environments, "
+                            "raw/unmasked)."
+                        )
+
         pushed = False
         reconciled = False
-        if not args.no_push and prompt_bool(
-            "\nHave you added the GitLab CI/CD variable? "
-            "Commit, push, and reconcile?",
-            default=False,
-        ):
-            manifest_paths = [*created_files, *updated_files]
-            pushed = git_commit_and_push(manifest_paths, initials)
-            if pushed:
-                reconciled = reconcile_pocket_id()
+        if not args.no_push:
+            if gitlab_pushed:
+                push_question = "\nCommit, push, and reconcile?"
+            else:
+                push_question = (
+                    "\nHave you added the GitLab CI/CD variable? "
+                    "Commit, push, and reconcile?"
+                )
+            if prompt_bool(push_question, default=False):
+                manifest_paths = [*created_files, *updated_files]
+                pushed = git_commit_and_push(manifest_paths, initials)
+                if pushed:
+                    reconciled = reconcile_pocket_id()
 
         login_code_help = f"""     New users start with an unverified email and no login code. To issue a
      login code on demand:
@@ -613,12 +861,19 @@ def main(argv: list[str]) -> int:
 """
         else:
             if not pushed:
-                reason = (
-                    "  1. Add the GitLab CI/CD variable above, then commit and"
-                    " push the manifests.\n"
-                    "  2. Once Flux reconciles (pocket-id-users, then"
-                    " pocket-id-groups):\n"
-                )
+                if gitlab_pushed:
+                    reason = (
+                        "  1. Commit and push the manifests.\n"
+                        "  2. Once Flux reconciles (pocket-id-users, then"
+                        " pocket-id-groups):\n"
+                    )
+                else:
+                    reason = (
+                        "  1. Add the GitLab CI/CD variable above, then commit"
+                        " and push the manifests.\n"
+                        "  2. Once Flux reconciles (pocket-id-users, then"
+                        " pocket-id-groups):\n"
+                    )
             else:
                 reason = (
                     "  1. Reconcile the Flux kustomizations (pocket-id-users,"
