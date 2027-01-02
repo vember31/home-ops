@@ -15,6 +15,7 @@ spec:
     - name: external-secrets-stores
     - name: longhorn
     - name: multus-networks
+    - name: pocket-id-groups
     - name: mosquitto
     - name: zwave-js
   path: ./kubernetes/apps/home/home-assistant/app

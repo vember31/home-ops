@@ -6,6 +6,7 @@ resources:
   - ./externalsecret.yaml
   - ./pvc.yaml
   - ./helmrelease.yaml
+  - ./oidc/pocket-id-oidc-client.yaml
   - ../../../../templates/gatus/external
 configMapGenerator:
   - name: home-assistant-config

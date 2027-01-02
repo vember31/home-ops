@@ -2,6 +2,19 @@
 # Loads default set of integrations. Do not remove.
 default_config:
 
+# OIDC login via Pocket ID. Local username/password login stays available as a
+# break-glass fallback. Automatic linking connects to the existing HA users by
+# username (vember31 and emma); new HA users are not provisioned.
+auth_oidc:
+  client_id: a0f939ce-cda6-4fee-aceb-6549e0dc179a
+  discovery_url: https://id.${SECRET_DOMAIN}/.well-known/openid-configuration
+  display_name: Pocket ID
+  features:
+    automatic_user_linking: true
+    require_existing_user: true
+  roles:
+    admin: admins
+
 # Load frontend themes from the themes folder
 frontend:
   themes: !include_dir_merge_named themes
