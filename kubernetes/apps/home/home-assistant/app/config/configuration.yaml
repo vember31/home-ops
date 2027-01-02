@@ -12,6 +12,9 @@ auth_oidc:
   features:
     automatic_user_linking: true
     require_existing_user: true
+    # LAN clients reach Traefik directly (split DNS) without X-Forwarded-For, so
+    # HA sees http; force https for redirect_uri, cookies and form Origin checks.
+    force_https: true
   roles:
     admin: admins
 
